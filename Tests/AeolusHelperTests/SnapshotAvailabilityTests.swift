@@ -267,10 +267,24 @@ struct SnapshotAvailabilityTests {
     /// **Mutation:** in `firstRefusal(of:observedMode:given:reconciliation:)`, replace
     /// `leases.abandonedHandbacks.contains(index)` with
     /// `!leases.abandonedHandbacks.isEmpty`. Run: red on fan 1 while the test above stays green.
+    ///
+    /// Over an every-fan lease since #670, fan 1's availability no longer predicts a grant (a
+    /// grant must cover fan 0 too), so it asserts the attribution alone: fan 1 is not reported
+    /// as a failed restore.
     @Test("An abandoned handback does not make the neighbour fan unavailable")
     func aHandbackRegisterIsReadPerFan() async throws {
-        let helper = Fixture.composed(writes: Fixture.firmwareRefusesTheModeWrite, fanCount: 2)
-        try await Fixture.acquireAndRelease(fanAt: 0, in: helper)
+        // An every-fan lease, as #670 requires, released against firmware that refuses fan 0's
+        // restore alone: fan 0 is abandoned and fan 1 is handed back.
+        let firmware = Fixture.firmware(fanCount: 2, writes: .honoured)
+        let helper = Fixture.composed(
+            plane: OneFanRefusingRestorePlane(firmware, refusing: 0),
+            provider: PlaneBackedProvider(over: firmware, fanCount: 2))
+        await helper.bindSafetyRegistries()
+        let connection = ConnectionID()
+        let lease = try await helper.leases.acquireLease(
+            LeaseFixture.request(fans: [0, 1]), from: connection)
+        try await helper.leases.releaseLease(id: lease.id, from: connection)
+        #expect(await helper.leases.fansWithAbandonedHandbacks == [0], "the setup is not the case")
 
         let snapshot = try await helper.authority.snapshot()
 
@@ -278,8 +292,9 @@ struct SnapshotAvailabilityTests {
             try Fixture.availability(ofFanAt: 0, in: snapshot)
                 == .unavailable(.restoreToAutomaticFailed))
         #expect(
-            try Fixture.availability(ofFanAt: 1, in: snapshot) == .available,
-            "one fan's abandoned handback has taken manual control of the whole machine away")
+            try Fixture.availability(ofFanAt: 1, in: snapshot)
+                != .unavailable(.restoreToAutomaticFailed),
+            "one fan's abandoned handback was reported as the neighbour's restore failing")
     }
 
     /// Every fan in a handback register is one Aeolus is accountable for.

@@ -55,8 +55,15 @@ enum FirmwareWriteAnswer: Sendable, Hashable {
 ///   restored by index, and never shrinks: a machine-wide restore writes it whatever the
 ///   enumeration knew.
 /// - **The force-key flag** is set when this plane issues `Ftst = 1`, whatever the firmware
-///   answers, and cleared when a restore issues `Ftst = 0`: a clear is owed for every key write
-///   that may have landed (ADR 0014's B1 amendment).
+///   answers: a clear is owed for every key write that may have landed (ADR 0014's B1
+///   amendment). A `.fan(n)` restore's `Ftst = 0` pays it only once the firmware answers it
+///   accepted (`recordForceKeyCleared()`, #678): a refused or unanswered clear does not prove the
+///   register clear either, so the flag stays and the next `.fan(n)` restore with no engaged fan
+///   left — the teardown's, `BoundedFanRestorer`'s retry, § 3's — issues the clear again. A
+///   machine-wide restore writes the clear whatever the flag says unless the key is recorded
+///   absent, when it owes nothing and drops the flag at issue. Otherwise it pays the flag the
+///   same way: only an accepted clear drops it, so a refused one stays owed (PR #676's Codex r2,
+///   2).
 /// - **The declared sizes** are each restore key's, as the preparation step's key-info reads
 ///   answered: what a restore writes zeros of (`restorePayload(for:)`).
 ///
@@ -264,9 +271,15 @@ final class PlaneWriteLedger: Sendable {
             let clearsKey =
                 state.forceKeySet && state.engaged.isEmpty
                 && !state.inProgress.values.contains(current)
-            if clearsKey { state.forceKeySet = false }
             return RestorePlan(modeFans: [index], clearsForceKey: clearsKey, fanSetUnknown: false)
         }
+    }
+
+    /// A restore's `Ftst = 0` was answered accepted: the clear the flag says is owed is paid
+    /// (#678). Called by the plane inside the restore's turn, after the write's answer, so no
+    /// engagement's `Ftst = 1` can land between the clear and this record.
+    func recordForceKeyCleared() {
+        state.withLock { $0.forceKeySet = false }
     }
 
     /// Issues a machine-wide restore, inside its turn: every enumerated fan and every touched
@@ -275,10 +288,14 @@ final class PlaneWriteLedger: Sendable {
     private func issueMachineWideRestore() -> RestorePlan {
         state.withLock { state in
             state.engaged.removeAll()
-            state.forceKeySet = false
+            // The flag is dropped only when no clear is planned (a key recorded absent owes
+            // none). A planned clear pays it when answered accepted (`recordForceKeyCleared()`),
+            // so a refused one leaves it owed to a later per-fan restore (#678, PR #676's r2).
+            let clearsKey = state.forceKey != .absent
+            if !clearsKey { state.forceKeySet = false }
             let fans = (state.enumerated ?? []).union(state.touched)
             return RestorePlan(
-                modeFans: fans.sorted(), clearsForceKey: state.forceKey != .absent,
+                modeFans: fans.sorted(), clearsForceKey: clearsKey,
                 fanSetUnknown: state.enumerated == nil)
         }
     }
