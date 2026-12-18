@@ -484,7 +484,8 @@ class LiveLoop(unittest.TestCase):
             "check_gate_rest": {"at-rest", "rest-clock", "1d-entry"},
             "check_gate_1d_entry": {"rest-clock", "1d-entry"},
             "check_gate_engaged": {"engaged"},
-            "check_gate_clock": {"rest-clock"}}
+            "check_gate_clock": {"rest-clock"},
+            "check_gate_fan_sample": {"fan-sample"}}
         for name, errored in feeds.items():
             with self.subTest(check=name):
                 run = idle(100, hottest=40.0)
@@ -492,6 +493,14 @@ class LiveLoop(unittest.TestCase):
                     _, _, directory = live(run, synth.T0 + 5, synth.T0 + 90)
                 gates = self.gates_at(directory, 60)
                 self.assertEqual({g for g, v in gates.items() if v == "ERROR"}, errored)
+
+    def test_a_fan_sample_check_that_raises_is_an_error_on_status_not_a_dead_loop(self):
+        run = idle(100, hottest=40.0)
+        with self.flaky("check_gate_fan_sample", 20, 60):
+            watcher, system, directory = live(run, synth.T0 + 5, synth.T0 + 90)
+        self.assertEqual(self.gates_at(directory, 40)["fan-sample"], "ERROR")
+        self.assertTrue(self.gates_at(directory, 80)["fan-sample"].startswith("FRESH("))
+        self.assertEqual((watcher.raised, system.spoken()), ([], []))
 
     def test_a_replay_of_a_gate_that_raises_is_not_swallowed_and_nothing_is_marked(self):
         with self.flaky("check_gate_rest", 5, 1000), self.assertRaises(ValueError):

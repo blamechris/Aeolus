@@ -527,9 +527,9 @@ def status_gates(watcher):
 
 
 class StatusCarriesTheGates(unittest.TestCase):
-    def test_every_status_line_has_all_five_gates_in_the_same_order(self):
+    def test_every_status_line_has_all_six_gates_in_the_same_order(self):
         for t, gates in status_gates(replay(idle(200, hottest=40.0).add_ctx(125, "armed"))):
-            self.assertEqual(list(gates), ["at-rest", "t0", "engaged", "rest-clock", "1d-entry"], t)
+            self.assertEqual(list(gates), ["at-rest", "t0", "engaged", "rest-clock", "1d-entry", "fan-sample"], t)
 
     def test_the_values_follow_the_run(self):
         w = replay(idle(400, hottest=40.0).add_ctx(125, "armed").patch_fan(
@@ -574,7 +574,7 @@ class GatesAreAdvice(unittest.TestCase):
             self.assertEqual(w.memory.alerts, [])
 
     def test_a_gate_line_is_a_name_and_key_value_tokens_and_nothing_else(self):
-        names = {"at-rest", "t0", "engaged", "rest-clock", "1d-entry"}
+        names = {"at-rest", "t0", "engaged", "rest-clock", "1d-entry", "fan-sample"}
         seen = set()
         for run in list(self.scenarios()) + [
                 idle(170).drop(10, 40, "package"), idle(330).add_ctx(50, "armed"),
@@ -592,7 +592,8 @@ class GatesAreAdvice(unittest.TestCase):
         here = os.path.dirname(os.path.abspath(__file__))
         with open(os.path.join(here, "README.md"), encoding="utf-8") as handle:
             text = handle.read()
-        for prefix in ("GATE at-rest=", "GATE t0=", "GATE engaged=", "GATE rest-clock=", "GATE 1d-entry="):
+        for prefix in ("GATE at-rest=", "GATE t0=", "GATE engaged=", "GATE rest-clock=", "GATE 1d-entry=",
+                       "GATE fan-sample="):
             self.assertTrue(prefix in text, "the README does not document %r" % prefix)
 
     def test_a_replay_of_a_gate_that_raises_is_not_swallowed(self):
@@ -635,6 +636,106 @@ class OnP1(unittest.TestCase):
                   if fields(x)["t0"] != "unavailable" and t + synth.T0 < idle_end]
         self.assertTrue(values)
         self.assertTrue(34.0 <= values[-1] <= 39.0, values[-1])
+
+
+def fan_sample_lines(watcher):
+    """(seconds from the run's start, state, age text) of every `fan-sample=` GATE line."""
+    return [(t, fields(x)["fan-sample"], fields(x)["age"]) for t, x in gate_lines(watcher, "fan-sample")]
+
+
+def status_fan_sample(watcher):
+    return [(t, g["fan-sample"]) for t, g in status_gates(watcher)]
+
+
+class FanSampleFreshness(unittest.TestCase):
+    """Issue #666: E-6 judges the fans file's newest samples, so the watcher says how old the
+    newest one is, against its own clock."""
+
+    def fresh_watcher(self):
+        w = rw.Watcher(rw.MemoryOutput())
+        w.memory = w.out
+        return w
+
+    def test_a_live_sampler_is_fresh_once_and_stays_quiet(self):
+        w = replay(idle(30))
+        lines = fan_sample_lines(w)
+        self.assertEqual([s for _, s, _ in lines], ["FRESH"])  # one line: it is written on change
+        self.assertEqual(fields(gate_lines(w, "fan-sample")[0][1])["thr"], "2s")
+        self.assertEqual({v.split("(")[0] for _, v in status_fan_sample(w)}, {"FRESH"})
+
+    def test_a_sampler_that_stops_goes_stale_after_two_seconds_and_is_fresh_again(self):
+        w = replay(idle(60).drop(20, 30, "fans"))
+        lines = fan_sample_lines(w)
+        self.assertEqual([s for _, s, _ in lines], ["FRESH", "STALE", "FRESH"])
+        # the last sample is at 19.9 s: stale just after 21.9 s, and fresh at the first one back
+        self.assertTrue(21.9 < lines[1][0] <= 22.6, lines)
+        self.assertTrue(float(lines[1][2].rstrip("s")) > 2.0, lines)
+        self.assertTrue(29.9 <= lines[2][0] <= 30.1, lines)
+        mid = {round(t): v for t, v in status_fan_sample(w)}
+        self.assertTrue(mid[25].startswith("STALE("), mid)
+        self.assertTrue(mid[15].startswith("FRESH("), mid)
+
+    def test_the_boundary_two_seconds_old_is_fresh_and_a_hair_over_is_stale(self):
+        w = self.fresh_watcher()
+        w.on_fan(rw.FanSample(1000.0, {}))
+        w.advance(1002.0)
+        self.assertEqual([s for _, s, _ in fan_sample_lines(w)], ["FRESH"])
+        self.assertIn("fan-sample=FRESH(2.00s)", w.status_text())
+        w.advance(1002.001)
+        self.assertEqual([s for _, s, _ in fan_sample_lines(w)], ["FRESH", "STALE"])
+        self.assertIn("fan-sample=STALE(2.00s)", w.status_text())
+
+    def test_no_sample_yet_reads_none_with_no_age_and_is_not_a_pass(self):
+        # E-6 judges samples; before the first there is nothing to judge, so it must not read FRESH
+        w = self.fresh_watcher()
+        w.advance(1000.0)
+        w.advance(1100.0)
+        self.assertEqual(fan_sample_lines(w), [(1000.0 - synth.T0, "NONE", "-")])
+        self.assertIn("fan-sample=NONE]", w.status_text())
+        self.assertNotIn("FRESH", w.status_text())
+        w.on_fan(rw.FanSample(1100.0, {}))
+        w.advance(1100.0)  # the loop ticks after every event
+        self.assertEqual([s for _, s, _ in fan_sample_lines(w)], ["NONE", "FRESH"])
+
+    def test_it_is_a_note_and_never_said(self):
+        w = replay(idle(60).drop(20, 30, "fans"), speak=True)
+        # rule 12 speaks for the dead sampler; the gate line is not an alert and says nothing
+        self.assertEqual(set(titles(w)), {"BLIND \u2014 NO GO"})
+        self.assertFalse([x for x in w.take_speech() if "fan" in x or "sample" in x])
+        self.assertTrue(fan_sample_lines(w))
+
+
+@unittest.skipUnless(captures_dir(), "P1's captures are not on this machine")
+class FanSampleOnP1(unittest.TestCase):
+    """The same check on P1's real 10 Hz fans file (a window of it, copied only in memory)."""
+
+    START = "2026-10-31T01:40:00Z"
+
+    def run_of(self, seconds):
+        base = captures_dir()
+        fans = glob.glob(os.path.join(base, "capture-fans-10hz-*.ndjson"))[0]
+        packages = glob.glob(os.path.join(base, "capture-package-1hz-*.ndjson"))[0]
+        with open(fans, "rb") as handle:
+            fan_lines = handle.read().decode("utf-8").split("\n")
+        with open(packages, "rb") as handle:
+            package_lines = handle.read().decode("utf-8").split("\n")
+        start = rw.parse_iso_utc(self.START)
+        return synth.Run.from_lines(fan_lines, package_lines, start, start + seconds)
+
+    def test_p1s_live_sampler_is_fresh_throughout(self):
+        w = replay(self.run_of(60))
+        self.assertEqual([s for _, s, _ in fan_sample_lines(w)], ["FRESH"])
+        self.assertEqual({v.split("(")[0] for _, v in status_fan_sample(w)}, {"FRESH"})
+
+    def test_p1s_sampler_stopping_goes_stale_after_about_two_seconds(self):
+        run = self.run_of(60)
+        last = run.last_time_before(30.0)
+        w = replay(run.drop(30, 60, "fans"))
+        states = fan_sample_lines(w)
+        self.assertEqual([s for _, s, _ in states], ["FRESH", "STALE"])
+        # the stale line comes 2 s (and under one sample interval) after the last sample
+        stale_at = states[1][0] + synth.T0 - run.t0  # gate_lines count from synth.T0, not the window
+        self.assertTrue(last + 2.0 < stale_at <= last + 2.0 + 1.3, (last, stale_at))
 
 
 if __name__ == "__main__":
