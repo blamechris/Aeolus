@@ -49,7 +49,32 @@ struct StatusCommandTests {
         #expect(text.contains("Thermal emergency: not active."))
         #expect(text.contains("actual 1351 RPM · range 1350 RPM to 5777 RPM"))
         #expect(text.contains("mode automatic · target none"))
-        #expect(text.contains("negotiated XPC protocol \(observation.snapshot.protocolVersion)"))
+        #expect(text.contains("helper's XPC protocol \(observation.snapshot.protocolVersion)"))
+    }
+
+    /// The helper stamps its own `AeolusXPCVersion.current`; nothing negotiated travels back.
+    /// Against a helper newer than this `fanctl`, "negotiated" would be false (#679).
+    @Test("The version line labels a newer helper's protocol as the helper's, never negotiated")
+    func newerHelperIsLabelledAsTheHelpers() {
+        let newer = AeolusXPCVersion.current + 1
+        let reply = HelloReply(
+            helperProtocolRange: ProtocolVersionRange(
+                minimumSupported: AeolusXPCVersion.minimumSupported, current: newer),
+            helperBuild: "9.9.9", capabilities: [])
+        for (helper, expected) in [
+            (Optional(reply), "Helper 9.9.9, helper's XPC protocol \(newer) (helper accepts"),
+            (nil, "Helper's XPC protocol \(newer) (this snapshot)"),
+        ] {
+            let observation = StatusCommand.Observation(
+                snapshot: SystemSnapshot(
+                    protocolVersion: newer, fans: [], sensors: [], activeLease: nil,
+                    isThermalEmergencyActive: false, capturedAt: Self.captured),
+                helper: helper)
+            let line = StatusCommand.versionLine(for: observation)
+            #expect(line.contains(expected))
+            #expect(line.contains("speaks \(AeolusXPCVersion.current)"))
+            #expect(!line.lowercased().contains("negotiated"))
+        }
     }
 
     /// The lease is its own block, and a fan's target is never printed as a speed.
