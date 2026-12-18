@@ -134,10 +134,19 @@
 #                                          `*` also matches `/`, so a file of that name below
 #                                          a directory that holds tracked files passes too;
 #                                          harmless, a Markdown file is not built
+#     .swiftpm/                            only when it holds nothing but the empty directories
+#                                          xcode/ and configuration/: `xcodegen generate` and
+#                                          `xcodebuild` create exactly that in every Full build,
+#                                          so refusing it would refuse every build, with advice
+#                                          ("remove it") the next build undoes. Any file in it,
+#                                          configuration/mirrors.json above all (a package
+#                                          mirror redirects what SwiftPM fetches), any other
+#                                          entry, or a symlink, is refused
 #   Everything else the .gitignore lists is refused on purpose: *.p12, *.cer,
 #   *.provisionprofile and AuthKey_*.p8 (signing secrets that have no business in the tree),
-#   Packages/, Pods/ and Carthage/Build/ (dependencies a build would read), .swiftpm/ (it can
-#   hold a package mirror configuration), and *.hmap, *.dSYM, *.ipa, *.dmg, *.xcuserstate and
+#   Packages/, Pods/ and Carthage/Build/ (dependencies a build would read), a .swiftpm/ that
+#   holds anything beyond those two empty directories (it can hold a package mirror
+#   configuration), and *.hmap, *.dSYM, *.ipa, *.dmg, *.xcuserstate and
 #   the like outside the directories above.
 #
 # ## What it does not prove
@@ -166,8 +175,13 @@
 # by pattern, because the helper must not be run to ask it. It is display-grade and appears
 # only when exactly one string in the binary has the shape `N.N.N (text)`; otherwise the
 # record says it could not be read, and whether that is because `strings` or `grep` failed or
-# because no (or more than one) such string exists. It is never evidence of which build this
-# is. The CDHash is.
+# because no (or more than one) such string exists. **A short build string cannot be read this
+# way:** Swift stores a string literal of 15 bytes or fewer inline, in the instructions that
+# build the string value, so it is not in the string table at all (`main`'s "0.0.0 (E2)" is 10
+# bytes). Reading it would mean disassembling the binary, so the record instead says that it
+# may be one of those, and points to the read that always works: the run-time `fanctl status`,
+# which prints the helper's own build string. It is never evidence of which build this is. The
+# CDHash is.
 #
 # Exit status:
 #   0  the record was printed
@@ -375,8 +389,29 @@ fi
 #    lists ignored paths too, including those hidden by .git/info/exclude and core.excludesFile,
 #    and --directory shows a wholly untracked directory as one entry. The allowed set is
 #    explicit (see the header); a shell pattern decides, and anything else is refused.
+# `.swiftpm/` as every Full build leaves it: the empty directories xcode/ and configuration/
+# and nothing else. `find` lists every entry below it, so a file in either directory, or any
+# other entry, is a listed path that is neither of the two names and is refused; a directory
+# that is not empty is refused for the same reason, and a symlink is not a directory here.
+swiftpm_holds_only_known_empty_state() {
+    local dir="${source_tree}/.swiftpm" entries entry
+    [ -d "${dir}" ] && [ ! -L "${dir}" ] || return 1
+    entries=$(find "${dir}" -mindepth 1 2>/dev/null) || return 1
+    while IFS= read -r entry; do
+        case "${entry}" in
+            "") ;;
+            "${dir}/xcode" | "${dir}/configuration") [ -d "${entry}" ] && [ ! -L "${entry}" ] || return 1 ;;
+            *) return 1 ;;
+        esac
+    done <<EOF
+${entries}
+EOF
+    return 0
+}
+
 is_allowed_untracked() {
     case "$1" in
+        .swiftpm/) swiftpm_holds_only_known_empty_state; return ;;
         Configs/Signing.xcconfig | Configs/Aeolus-Info.plist | Configs/AeolusHelper-Info.plist | Configs/fanctl-Info.plist) return 0 ;;
         Aeolus.xcodeproj/ | .build/ | DerivedData/ | build/ | dist/) return 0 ;;
         .DS_Store | */.DS_Store) return 0 ;;
@@ -397,7 +432,7 @@ ${untracked}
 EOF
 if [ -n "${unexpected}" ]; then
     echo "error: untracked paths, ignored or not, are outside the set a build may have here, and a build can read them." >&2
-    echo "Remove them, or track them, and build again. First paths:" >&2
+    echo "Remove them, or track them, and build again (a .swiftpm/ is refused only when it holds more than the empty xcode/ and configuration/ directories every build creates; see its contents for a mirror configuration). First paths:" >&2
     show_first_ten "${unexpected}"
     exit "${EX_DIRTY}"
 fi
@@ -473,16 +508,18 @@ binary_lines() {
 # The helper's build string, by pattern, without running the helper. Display only: when it
 # cannot be read the record says why, and still makes the record.
 helper_build_line() {
+    local see_status=" - read it at run time with 'fanctl status', which prints 'Helper <build>'"
+    local why_short=" - a build string of 15 bytes or fewer is stored inline in the code, not in the string table, so this one may be that short; read it at run time with 'fanctl status', which prints 'Helper <build>'"
     local binary="${app}/Contents/MacOS/AeolusHelper" listing matches count line match_status=0
     if ! listing=$("${STRINGS}" -a "${binary}" 2>/dev/null); then
-        echo "not read: the strings tool failed on the binary (the helper was not run)"
+        echo "not read: the strings tool failed on the binary (the helper was not run)${see_status}"
         return 0
     fi
     # grep's exit 1 is "no line matches" and is not a failure; 2 or more is.
     matches=$(printf '%s\n' "${listing}" \
         | grep -E '^[0-9]+\.[0-9]+\.[0-9]+ \(.+\)$' | sort -u) || match_status=$?
     if [ "${match_status}" -gt 1 ]; then
-        echo "not read: the grep tool failed on the binary's strings (the helper was not run)"
+        echo "not read: the grep tool failed on the binary's strings (the helper was not run)${see_status}"
         return 0
     fi
     count=0
@@ -496,9 +533,9 @@ EOF
     if [ "${count}" -eq 1 ]; then
         printf '%s\n' "${matches}"
     elif [ "${count}" -eq 0 ]; then
-        echo "not read: no string of the form N.N.N (text) in the binary (the helper was not run)"
+        echo "not read: no string of the form N.N.N (text) in the binary (the helper was not run)${why_short}"
     else
-        echo "not read: ${count} strings of the form N.N.N (text) in the binary, so none is taken (the helper was not run)"
+        echo "not read: ${count} strings of the form N.N.N (text) in the binary, so none is taken (the helper was not run)${see_status}"
     fi
 }
 
