@@ -237,3 +237,55 @@ enum AvailabilityFixture {
         return Task { _ = await parked.result }
     }
 }
+
+/// Scripted firmware whose `.fan(n)` restore is refused for one fan and honoured for every other:
+/// the only way to abandon one fan's handback of an every-fan lease, since a stage's write
+/// behaviour is machine-wide. Everything else is the wrapped plane's.
+actor OneFanRefusingRestorePlane: AdmissionBlindPlane {
+    private let wrapped: ScriptedControlPlane
+    private let refusedFan: Int
+
+    init(_ wrapped: ScriptedControlPlane, refusing refusedFan: Int) {
+        self.wrapped = wrapped
+        self.refusedFan = refusedFan
+    }
+
+    nonisolated var writeCapability: FanWriteCapability { .built }
+
+    func restoreToAutomatic(_ scope: FanRestoreScope) async throws {
+        if case .fan(refusedFan) = scope {
+            throw FanControlPlaneError.firmwareRefusedControl(
+                detail: "fan \(refusedFan)'s restore refused")
+        }
+        try await wrapped.restoreToAutomatic(scope)
+    }
+
+    func readCriticalTemperatures(_ keys: [SMCKey]) async throws -> CriticalTemperatureReport {
+        try await wrapped.readCriticalTemperatures(keys)
+    }
+
+    func readEnvelope(ofFan index: Int) async throws -> FanEnvelope {
+        try await wrapped.readEnvelope(ofFan: index)
+    }
+
+    func readControlState(ofFan index: Int) async throws -> FanControlState {
+        try await wrapped.readControlState(ofFan: index)
+    }
+
+    func reconnect() async throws { try await wrapped.reconnect() }
+
+    nonisolated func beginEngagement(fanAt index: Int) { wrapped.beginEngagement(fanAt: index) }
+
+    func engageManualControl(of fan: CommandableFan) async throws -> EngagementStep {
+        try await wrapped.engageManualControl(of: fan)
+    }
+
+    func prepareWritePath(enumerating fans: any FanEnumerating) async -> WritePathPreparation? {
+        await wrapped.prepareWritePath(enumerating: fans)
+    }
+
+    @discardableResult
+    func commandTarget(_ target: AuthorisedFanTarget) async throws -> CommandedTarget {
+        try await wrapped.commandTarget(target)
+    }
+}
