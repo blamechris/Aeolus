@@ -685,6 +685,21 @@ class FanSampleFreshness(unittest.TestCase):
         self.assertEqual([s for _, s, _ in fan_sample_lines(w)], ["FRESH", "STALE"])
         self.assertIn("fan-sample=STALE(2.00s)", w.status_text())
 
+    def test_a_future_stamped_sample_never_reads_fresh_after_the_sampler_stops(self):
+        w = self.fresh_watcher()
+        w.advance(1000.0)
+        w.on_fan(rw.FanSample(1030.0, {}))  # a clock step: stamped 30 s ahead of the real clock
+        for t in range(1001, 1029):  # the sampler has died; the real clock climbs toward the stamp
+            w.advance(float(t))
+        states = [s for _, s, _ in fan_sample_lines(w)]
+        self.assertEqual(states, ["NONE", "STALE"])  # never FRESH while the stamp is ahead
+        self.assertIn("fan-sample=STALE(-", w.status_text())
+        for t in range(1029, 1034):  # within 1 s of the stamp the age is honest again
+            w.advance(float(t))
+        self.assertEqual(fan_sample_lines(w)[-1][1], "STALE")
+        w.advance(1033.0)  # the stamp is now 3 s in the past: stale, as it ever was
+        self.assertIn("fan-sample=STALE(3.00s)", w.status_text())
+
     def test_no_sample_yet_reads_none_with_no_age_and_is_not_a_pass(self):
         # E-6 judges samples; before the first there is nothing to judge, so it must not read FRESH
         w = self.fresh_watcher()

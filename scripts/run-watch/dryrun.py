@@ -1013,8 +1013,10 @@ UNIT_ONLY = [
         "text", "GATE_FAN_FRESH_SECONDS = FAN_STALE_SECONDS  #", "GATE_FAN_FRESH_SECONDS = 3.0  #")),
     ("fan-sample: no sample yet reads FRESH", (
         "text", 'return "NONE", None', 'return "FRESH", 0.0')),
+    ("fan-sample: a future-stamped sample is aged against the ratcheted now", (
+        "text", "clock = self.clock if self.clock is not None else self.now", "clock = self.now")),
     ("fan-sample: the age is not measured against the watcher's clock", (
-        "text", "age = max(0.0, self.now - self.fan_last_t)", "age = 0.0")),
+        "text", "age = max(0.0, age)", "age = 0.0")),
     ("fan-sample: a line at every tick, not on a change", (
         "text", '            "fan-sample", state, "fan-sample=%s', '            "fan-sample", (state, self.now), "fan-sample=%s')),
     ("fan-sample: the time-driven tick does not run the check", (
@@ -1209,6 +1211,7 @@ def unit_sweep(work, mutations, python, only=None):
     print("| mutation | exit | tests failed | result |")
     print("|---|---|---|---|")
     allok = True
+    ran = 0
     extra = [("sem-" + label, how) for label, how, _, _ in SEMANTIC] + UNIT_ONLY
     jobs = [("blank-" + f, ("blank", f)) for f, _ in BLANKED] + [
         ("blank-" + f, ("blank", f)) for f in ALSO_BLANKED]
@@ -1216,6 +1219,7 @@ def unit_sweep(work, mutations, python, only=None):
         for index, (label, how) in enumerate(jobs + extra):
             if only and only not in label:
                 continue
+            ran += 1
             path = sweep.make("unit-%d" % index, apply_mutation(how))
             directory = os.path.dirname(path)
             code, text = mutate.run_unit_tests(directory, python)
@@ -1226,6 +1230,10 @@ def unit_sweep(work, mutations, python, only=None):
                 label, code, len(failed), ", ".join(failed[:3]) + (" ..." if len(failed) > 3 else ""),
                 "red" if ok else "STILL GREEN"))
     print()
+    if only and not ran:
+        # an empty table is not a pass: a mistyped label must not read as a clean sweep
+        print("FAIL: --only %r matched no mutation label; nothing ran" % only)
+        return False
     return allok
 
 

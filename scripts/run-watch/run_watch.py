@@ -88,6 +88,7 @@ GATE_ENGAGED_SECONDS = 30.0  # ... for this long
 GATE_CLOCK_SECONDS = 1800.0  # the at-rest clock: 30 minutes
 GATE_1D_ENTRY_MAX = 41.0  # 1d's entry (item 12): "at rest", and the hottest curated at most this
 GATE_EVERY_SECONDS = 60.0  # a provisional T0 and a ticking clock are logged this often
+FAN_FUTURE_TOLERANCE = 1.0  # a fan sample stamped further ahead of the clock than this is not fresh
 GATE_FAN_FRESH_SECONDS = FAN_STALE_SECONDS  # E-6 reads the newest fan sample: fresh to this age
 GATE_FAN_KEYS = ("F0Md", "F1Md", "Ftst", "F0Tg", "F1Tg")
 
@@ -451,6 +452,7 @@ class Watcher:
         self.fan = None
         self.fan_prev = None
         self.fan_last_t = None
+        self.clock = None  # the latest time `advance` was handed: the live loop's own clock, never ratcheted by a stamp
         self.fan_hist = deque()
         self.fan_samples = 0
         # package
@@ -1126,6 +1128,7 @@ class Watcher:
 
     def advance(self, t):
         """Move the clock, and run what depends on it and on no new event."""
+        self.clock = t
         self._bump(t)
         for aid, state in self.alerts.items():
             if state.kind == "event" and state.active and self.now >= state.latch_until:
@@ -1428,7 +1431,11 @@ class Watcher:
         sample is a failed check, never a pass."""
         if self.fan_last_t is None:
             return "NONE", None
-        age = max(0.0, self.now - self.fan_last_t)
+        clock = self.clock if self.clock is not None else self.now
+        age = clock - self.fan_last_t  # `now` is ratcheted up to the newest stamp, so it cannot date one
+        if age < -FAN_FUTURE_TOLERANCE:
+            return "STALE", age  # stamped ahead of the clock: its age is unknown, never FRESH
+        age = max(0.0, age)
         return ("STALE" if age > GATE_FAN_FRESH_SECONDS else "FRESH"), age
 
     def check_gate_fan_sample(self):
