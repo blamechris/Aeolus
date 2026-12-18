@@ -139,13 +139,13 @@ newest line for a gate is its present state**, as long as that gate's check is r
 `STATUS` line every 5 s carries the present state of all five, evaluated each time:
 
 ```
-gates[at-rest=YES t0=40.00(frozen) engaged=NO rest-clock=met 1d-entry=YES]
+gates[at-rest=YES t0=40.00(frozen) engaged=NO rest-clock=met 1d-entry=YES fan-sample=FRESH(0.04s)]
 ```
 
 `at-rest` and `1d-entry` are `YES`, or `NO:<why>`; `t0` is `none`, `40.00(provisional)`,
 `40.00(frozen)` or `none(frozen)`; `engaged` is `NO`, `rising`, `YES` or `stale`; `rest-clock` is
 `-`, `ticking`, `met`, `expired` or `stopped` (with `(1d-entry)` after it for the clock that waits
-for 1d). **A gate whose check raised on its last evaluation reads `ERROR`**, and so does every
+for 1d); `fan-sample` is `FRESH(<age>s)`, `STALE(<age>s)` or `NONE`, the age of the newest fan sample now. **A gate whose check raised on its last evaluation reads `ERROR`**, and so does every
 gate that check feeds (a bug in the check that writes `at-rest` means the last `at-rest=YES` line
 is no longer the truth). `ERROR` clears when the check runs again. Read the `STATUS` line, not
 only the last `GATE` line, when the coordinator's decision rests on one.
@@ -159,7 +159,8 @@ grep ' GATE t0='      ~/aeolus-captures/run1/watch.log | tail -n 1
 grep ' GATE engaged=' ~/aeolus-captures/run1/watch.log | tail -n 1
 grep ' GATE rest-clock=' ~/aeolus-captures/run1/watch.log | tail -n 1
 grep ' GATE 1d-entry=' ~/aeolus-captures/run1/watch.log | tail -n 1
-grep ' STATUS ' ~/aeolus-captures/run1/watch.log | tail -n 1     # the gates[...] of all five, now
+grep ' GATE fan-sample=' ~/aeolus-captures/run1/watch.log | tail -n 1   # runbook E-6: read it at the 10 s check
+grep ' STATUS ' ~/aeolus-captures/run1/watch.log | tail -n 1     # the gates[...] of all six, now
 ```
 
 | Line | Means |
@@ -170,6 +171,7 @@ grep ' STATUS ' ~/aeolus-captures/run1/watch.log | tail -n 1     # the gates[...
 | `t0=unavailable ok=NO limit=50 state=frozen by=CTX_armed why=window n=0 need=100` | T0 froze with **no usable window**, and stays unavailable for the whole run: `why=window` (no complete 120 s of quiet ends at the newest fan sample), `why=package` (the package record is behind it) or `why=short` (fewer than 100 package samples). **"At rest" then stays NO** (`why=t0`) and no later window repairs it: a baseline taken after the run began is not a pre-run one. The coordinator re-freezes nothing; the session writes nothing forward (item 8) |
 | `t0=unavailable n=90 need=100 window=<from>/<to>` | Before the freeze: a complete window with too few package samples. T0 stays what it was, and the next window is tried |
 | `engaged=rising held=4.1s thr=1650 F0Tg=1700 F0Mn=1350` | 1b's engaged condition has begun: `F0Tg` is at least `F0Mn` + 300 RPM (`F0Mn` is the one the package file reports, 1,350 until read). `YES` at 30 s; `NO` when it falls below; `stale` when the fan record has stopped. Nothing is written until it first rises. On P1's sixteen-way load it says `YES` 56 s in, the ADR's figure |
+| `fan-sample=FRESH age=0.00s thr=2s` | Whether the newest fan sample is recent, for runbook step E-6. **E-6 judges the fans file's last 10 s of samples, not the last 10 s of the clock**: if the sampler has stopped, those are old samples and the check can pass on them. The age is the watcher's own clock minus the sample's `wallClockUTC`. `FRESH` is an age of at most 2 s (exactly 2.00 s is fresh, as for rule 12); `fan-sample=STALE age=2.05s thr=2s` is over it, written when it first is (the age is then just over 2 s, shown to 0.01 s, so a `STALE` line can read `2.00s`); `FRESH` is written again when a sample arrives. The age is taken against the watcher's real clock (the one the live loop reads), not against the newest stamp it has seen: **a sample stamped more than 1 s ahead of that clock reads `STALE` with a negative age** (`fan-sample=STALE age=-30.00s`), never `FRESH` until the clock is within 1 s of the stamp, so a clock step cannot hold the gate green after the sampler stops. **`fan-sample=NONE age=- thr=2s` is the line before any fan sample has been read: there is nothing to judge, so it is not a pass.** Written on a change of state only, never spoken; the `STATUS` value (`fan-sample=FRESH(0.04s)`) is the age now. **At E-6, run `grep ' GATE fan-sample=' watch.log | tail -n 1` and `grep ' STATUS ' watch.log | tail -n 1`: the check counts only if the newest line says `FRESH` and the newest `STATUS` says `fan-sample=FRESH(`.** A stale or `NONE` reading means the quiescence check read old samples: do not accept it |
 | `1d-entry=YES at-rest=YES hottest=38.20 key=TPD3 limit=41` | 1d's entry (item 12): "at rest" **and** the hottest curated at most 41 C (41.00 passes, 41.01 does not). `hottest` is the highest curated reading, in C, and `key` is the raw SMC key that read it |
 | `1d-entry=NO why=<w> hottest=.. key=.. limit=41` | `<w>` is `at-rest` (not at rest; `at-rest-why=<why>` is that gate's reason at the moment, and the `at-rest=` line has the facts), `warm` (at rest, but over 41 C: 1d waits for a cooler session) or `package` (no package reading). It is written when `<w>` changes, so its `hottest` is the figure at that change; the `STATUS` line says `1d-entry=NO:warm` every 5 s |
 | `rest-clock=START limit=1800s from=CTX_armed` | The 30-minute clock for the at-rest gate to hold starts at `CTX armed` (the entry to 1a), and at each `CTX step=none` that closes a step other than 1b's (`from=CTX_step=none_after_step_1a`; 1b's load goes on under 1b', so its cool-down is 1b''s). **The one after 1c waits for `1d-entry`**, not for "at rest" alone (`from=CTX_step=none_after_step_1c for=1d-entry`; every line of that clock ends `for=1d-entry`): the wait for 41 C is inside the 30 minutes (gap decision `41-wait`) |

@@ -1006,6 +1006,29 @@ UNIT_ONLY = [
     ("G7: the STATUS line carries no gates", (
         "text", 'engaged, load, "?" if self.pressure is None else self.pressure, self.gate_states(),',
         'engaged, load, "?" if self.pressure is None else self.pressure, "",')),
+    # The fan-sample freshness gate (#666): one mutant for each guard and the constant
+    ("fan-sample: exactly 2 s old is stale", (
+        "text", 'age > GATE_FAN_FRESH_SECONDS else "FRESH"', 'age >= GATE_FAN_FRESH_SECONDS else "FRESH"')),
+    ("fan-sample: stale after 3 s, not 2", (
+        "text", "GATE_FAN_FRESH_SECONDS = FAN_STALE_SECONDS  #", "GATE_FAN_FRESH_SECONDS = 3.0  #")),
+    ("fan-sample: no sample yet reads FRESH", (
+        "text", 'return "NONE", None', 'return "FRESH", 0.0')),
+    ("fan-sample: a future-stamped sample is aged against the ratcheted now", (
+        "text", "clock = self.clock if self.clock is not None else self.now", "clock = self.now")),
+    ("fan-sample: the age is not measured against the watcher's clock", (
+        "text", "age = max(0.0, age)", "age = 0.0")),
+    ("fan-sample: a line at every tick, not on a change", (
+        "text", '            "fan-sample", state, "fan-sample=%s', '            "fan-sample", (state, self.now), "fan-sample=%s')),
+    ("fan-sample: the time-driven tick does not run the check", (
+        "text", "        self._gate_guard(self.check_gate_fan_sample)\n", "        pass\n")),
+    ("fan-sample: the check runs unguarded", (
+        "text", "self._gate_guard(self.check_gate_fan_sample)", "self.check_gate_fan_sample()")),
+    ("fan-sample: the STATUS line carries no freshness", (
+        "text", '"fan-sample": self._fan_sample_status()}', '"fan-sample": "-"}')),
+    ("fan-sample: the STATUS line shows no age", (
+        "text", 'return state if age is None else "%s(%.2fs)" % (state, age)', "return state")),
+    ("fan-sample: a raising check does not make its STATUS value ERROR", (
+        "text", '"fan-sample": ("check_gate_fan_sample",)}', '"fan-sample": ()}')),
     ("1d-entry: 42 C, not 41", (
         "text", "GATE_1D_ENTRY_MAX = 41.0", "GATE_1D_ENTRY_MAX = 42.0")),
     ("1d-entry: 41 C itself is too warm", (
@@ -1155,7 +1178,7 @@ ALSO_BLANKED = (
     "check_r4_escalate", "check_r4_verdict", "_track_restore", "_track_r11_release", "_judge_pending",
     "_resolve_b", "_pump_speech",
     "check_gate_runs", "check_gate_t0", "check_gate_rest", "check_gate_engaged", "check_gate_clock",
-    "track_gate_ctx", "gate")
+    "track_gate_ctx", "gate", "check_gate_fan_sample")
 
 
 def check_mutations(watcher):
@@ -1182,17 +1205,21 @@ def check_mutations(watcher):
     return len(jobs)
 
 
-def unit_sweep(work, mutations, python):
+def unit_sweep(work, mutations, python, only=None):
     print("unit  the unit tests against each mutated copy: every one must go red")
     print()
     print("| mutation | exit | tests failed | result |")
     print("|---|---|---|---|")
     allok = True
+    ran = 0
     extra = [("sem-" + label, how) for label, how, _, _ in SEMANTIC] + UNIT_ONLY
     jobs = [("blank-" + f, ("blank", f)) for f, _ in BLANKED] + [
         ("blank-" + f, ("blank", f)) for f in ALSO_BLANKED]
     with mutate.Sweep(mutations) as sweep:
         for index, (label, how) in enumerate(jobs + extra):
+            if only and only not in label:
+                continue
+            ran += 1
             path = sweep.make("unit-%d" % index, apply_mutation(how))
             directory = os.path.dirname(path)
             code, text = mutate.run_unit_tests(directory, python)
@@ -1203,6 +1230,10 @@ def unit_sweep(work, mutations, python):
                 label, code, len(failed), ", ".join(failed[:3]) + (" ..." if len(failed) > 3 else ""),
                 "red" if ok else "STILL GREEN"))
     print()
+    if only and not ran:
+        # an empty table is not a pass: a mistyped label must not read as a clean sweep
+        print("FAIL: --only %r matched no mutation label; nothing ran" % only)
+        return False
     return allok
 
 
@@ -1646,6 +1677,7 @@ def main():
     p.add_argument("p1", help="the P1 capture directory (read only)")
     p.add_argument("--work", default=os.path.join(tempfile.gettempdir(), "run-watch-dryrun"))
     p.add_argument("--mutations", default=os.path.join(tempfile.gettempdir(), "run-watch-mut"))
+    p.add_argument("--only", help="the unit sweep runs only the mutations whose label contains this")
     p.add_argument("parts", nargs="*", default=["d1", "d2", "d3", "d4"])
     args = p.parse_args()
     for path in (args.work, args.mutations):
@@ -1672,7 +1704,7 @@ def main():
         elif part == "d4":
             results[part] = d4(p1, args.work, watcher, args.mutations)
         elif part == "unit":
-            results[part] = unit_sweep(args.work, args.mutations, sys.executable)
+            results[part] = unit_sweep(args.work, args.mutations, sys.executable, args.only)
         elif part == "tools":
             results[part] = tools_sweep(args.mutations)
         else:

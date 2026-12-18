@@ -88,6 +88,8 @@ GATE_ENGAGED_SECONDS = 30.0  # ... for this long
 GATE_CLOCK_SECONDS = 1800.0  # the at-rest clock: 30 minutes
 GATE_1D_ENTRY_MAX = 41.0  # 1d's entry (item 12): "at rest", and the hottest curated at most this
 GATE_EVERY_SECONDS = 60.0  # a provisional T0 and a ticking clock are logged this often
+FAN_FUTURE_TOLERANCE = 1.0  # a fan sample stamped further ahead of the clock than this is not fresh
+GATE_FAN_FRESH_SECONDS = FAN_STALE_SECONDS  # E-6 reads the newest fan sample: fresh to this age
 GATE_FAN_KEYS = ("F0Md", "F1Md", "Ftst", "F0Tg", "F1Tg")
 
 REPEAT_SECONDS = 15.0  # an alert state repeats aloud this often while it holds
@@ -450,6 +452,7 @@ class Watcher:
         self.fan = None
         self.fan_prev = None
         self.fan_last_t = None
+        self.clock = None  # the latest time `advance` was handed: the live loop's own clock, never ratcheted by a stamp
         self.fan_hist = deque()
         self.fan_samples = 0
         # package
@@ -1125,6 +1128,7 @@ class Watcher:
 
     def advance(self, t):
         """Move the clock, and run what depends on it and on no new event."""
+        self.clock = t
         self._bump(t)
         for aid, state in self.alerts.items():
             if state.kind == "event" and state.active and self.now >= state.latch_until:
@@ -1142,6 +1146,7 @@ class Watcher:
         self._gate_guard(self.check_gate_1d_entry)
         self._gate_guard(self.check_gate_engaged)
         self._gate_guard(self.check_gate_clock)
+        self._gate_guard(self.check_gate_fan_sample)
         guard(self._pump_speech)
         if self.next_status is not None and self.now >= self.next_status:
             self.next_status = self.now + STATUS_SECONDS
@@ -1419,6 +1424,31 @@ class Watcher:
                 state, held, threshold, "%g" % self.fan.v["F0Tg"] if "F0Tg" in self.fan.v else "?",
                 self.f0mn))
 
+    def fan_sample_state(self):
+        """FRESH, STALE or NONE, and the newest fan sample's age against the watcher's own clock.
+        A sample exactly GATE_FAN_FRESH_SECONDS old is fresh, as for rule 12. With no sample yet
+        there is no age, and the state is NONE: E-6 judges the fans file's newest samples, so no
+        sample is a failed check, never a pass."""
+        if self.fan_last_t is None:
+            return "NONE", None
+        clock = self.clock if self.clock is not None else self.now
+        age = clock - self.fan_last_t  # `now` is ratcheted up to the newest stamp, so it cannot date one
+        if age < -FAN_FUTURE_TOLERANCE:
+            return "STALE", age  # stamped ahead of the clock: its age is unknown, never FRESH
+        age = max(0.0, age)
+        return ("STALE" if age > GATE_FAN_FRESH_SECONDS else "FRESH"), age
+
+    def check_gate_fan_sample(self):
+        """Whether the newest fan sample is recent: the runbook's E-6 check reads the fans file's
+        last 10 s of samples, which are old ones if the sampler has stopped. Written on a change
+        of state, with the age at that moment."""
+        if self.now is None:
+            return
+        state, age = self.fan_sample_state()
+        self.gate(
+            "fan-sample", state, "fan-sample=%s age=%s thr=%gs" % (
+                state, "-" if age is None else "%.2fs" % age, GATE_FAN_FRESH_SECONDS))
+
     def track_gate_ctx(self, c, closing):
         """The CTX lines the gates depend on. The at-rest clock starts at `armed` (the entry to
         1a) and at the end of each step but 1b's, whose load 1b' continues under (the cool-down
@@ -1596,7 +1626,8 @@ class Watcher:
         "engaged": ("check_gate_runs", "check_gate_engaged"),
         "rest-clock": ("track_gate_ctx", "check_gate_rest", "check_gate_1d_entry", "check_gate_clock"),
         "1d-entry": ("check_gate_runs", "track_gate_ctx", "check_gate_t0", "check_gate_rest",
-                     "check_gate_1d_entry")}
+                     "check_gate_1d_entry"),
+        "fan-sample": ("check_gate_fan_sample",)}
 
     def gate_states(self):
         """The gates' present state, as the STATUS line says it: `name=value`, in the order of
@@ -1617,10 +1648,15 @@ class Watcher:
             "rest-clock": "%s%s" % (
                 self.clock_state or "-",
                 "" if self.clock_state is None or self.clock_gate == "at-rest" else "(1d-entry)"),
-            "1d-entry": entry}
+            "1d-entry": entry,
+            "fan-sample": self._fan_sample_status()}
         return " ".join(
             "%s=%s" % (name, "ERROR" if any(self.gate_failed.get(c) for c in checks) else values[name])
             for name, checks in self.GATE_INPUTS.items())
+
+    def _fan_sample_status(self):
+        state, age = self.fan_sample_state() if self.now is not None else ("NONE", None)
+        return state if age is None else "%s(%.2fs)" % (state, age)
 
     def status_text(self):
         f = self.fan.v if self.fan is not None else {}
