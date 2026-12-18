@@ -285,10 +285,14 @@ final class PlaneWriteLedger: Sendable {
     private func issueMachineWideRestore() -> RestorePlan {
         state.withLock { state in
             state.engaged.removeAll()
-            state.forceKeySet = false
+            // The flag is dropped only when no clear is planned (a key recorded absent owes
+            // none). A planned clear pays it when answered accepted (`recordForceKeyCleared()`),
+            // so a refused one leaves it owed to a later per-fan restore (#678, PR #676's r2).
+            let clearsKey = state.forceKey != .absent
+            if !clearsKey { state.forceKeySet = false }
             let fans = (state.enumerated ?? []).union(state.touched)
             return RestorePlan(
-                modeFans: fans.sorted(), clearsForceKey: state.forceKey != .absent,
+                modeFans: fans.sorted(), clearsForceKey: clearsKey,
                 fanSetUnknown: state.enumerated == nil)
         }
     }
