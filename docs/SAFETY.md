@@ -214,7 +214,9 @@ refuses still leaves its fan in the durable register beside fans that went back,
 lease has ended, and that is the terminal state, not a lease kept. That includes a refused
 `Ftst = 0`: the clear stays owed until the firmware accepts one, so every later per-fan restore
 writes it again, and a fan whose clear is refused on every attempt is abandoned into the register
-rather than reported handed back (#678). The app draws no per-fan control meanwhile; its control
+rather than reported handed back (#678). A machine-wide restore whose clear is refused leaves the
+clear owed too, so a later per-fan restore does not confirm a fan handed back while the key is still
+set (`PanicKeyClearOwedTests`). The app draws no per-fan control meanwhile; its control
 for all fans is unchanged. *Tested by:* `EveryFanLeaseTests`, `LeaseApplierTests`' item 0,
 `LeaseApplierWholeLeaseTests`, `ForceKeyClearRetryTests` and `WritePlaneContractTests`.
 

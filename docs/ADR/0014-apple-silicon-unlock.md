@@ -4489,7 +4489,10 @@ what run 1's steps showed, and is the maintainer's to word. Intel and M1/M2 stay
 
    The helper, on every machine:
    - (a) grants a lease only over every enumerated fan, and never keeps some of a lease's fans while
-     handing others back, until U7 is recorded as observed holding;
+     handing others back, until U7 is recorded as observed holding. *(One bounded exception, as
+     `docs/SAFETY.md` § 5 records: § 5's undo of its own failed re-engagement of one fan, which
+     retries under a re-assert budget a re-apply cannot reset, and whose terminal action then ends
+     the lease whole.)*;
    - (b) clamps every client target up to 65 % of the way from `F<n>Mn` to `F<n>Mx`, until run 2 records
      holds below demand. *(Raised from the midpoint on 2026-11-01, when this amendment's Revisit trigger
      fired: P1's load B drove fan 1's target to 3,731 RPM, above the midpoint, 3,563.5. 65 % is the
