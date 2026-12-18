@@ -118,6 +118,20 @@ ln -s "${work}/elsewhere" "${tree}/.swiftpm/configuration"
 expect "a symlink named configuration is refused" 3 "${app_long}" "${tree}"
 rm -rf "${tree}/.swiftpm"
 
+# 6b. The known names hold no entries of any kind: a hidden file, a nested empty directory,
+#     and a regular file standing in for a known directory are each refused.
+mkdir -p "${tree}/.swiftpm/xcode"
+: > "${tree}/.swiftpm/xcode/.DS_Store"
+expect "a hidden file inside xcode/ is refused" 3 "${app_long}" "${tree}"
+rm -rf "${tree}/.swiftpm"
+mkdir -p "${tree}/.swiftpm/xcode/sub"
+expect "a nested empty directory inside xcode/ is refused" 3 "${app_long}" "${tree}"
+rm -rf "${tree}/.swiftpm"
+mkdir -p "${tree}/.swiftpm"
+: > "${tree}/.swiftpm/xcode"
+expect "a regular file named xcode is refused" 3 "${app_long}" "${tree}"
+rm -rf "${tree}/.swiftpm"
+
 # 7. A .swiftpm that is itself a symlink is refused.
 ln -s "${work}/elsewhere" "${tree}/.swiftpm"
 expect "a symlinked .swiftpm is refused" 3 "${app_long}" "${tree}"
