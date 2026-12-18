@@ -179,7 +179,10 @@ extension ReclamationWatchdog {
             let replacesEndedLease = existing != nil && existing?.lease != lease
             let midEpisode = existing?.lease == lease && existing?.episodeInFlight == true
             held[index] = HeldFan.registering(lease, over: existing)
-            held[index]?.admittedBounds = bounds
+            // A held target keeps the bounds it was admitted under until a target is recorded
+            // under these (`HeldFan.command(_:)`); a record with none takes them at once.
+            held[index]?.pendingBounds = bounds
+            if held[index]?.commanded == nil { held[index]?.admittedBounds = bounds }
             registrations[index, default: 0] &+= 1
             return .accepted(replacedEndedLease: replacesEndedLease, mayClearTheMark: !midEpisode)
         }

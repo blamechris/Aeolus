@@ -65,6 +65,12 @@ extension ReclamationWatchdog {
         /// declares other `F<n>Mn` or `F<n>Mx`, by exact value, writes nothing and gives the fan
         /// up (ADR 0014's minimal-run amendment, item 7's re-ruling; PR #676's Codex 3).
         var admittedBounds: FanControlEnvelope?
+        /// The bounds the latest registration read, waiting for a target to be recorded under
+        /// them. `admittedBounds` takes them only when `command(_:)` records a target, so a
+        /// same-lease re-apply whose target write was refused leaves the held target labelled
+        /// with the bounds it was admitted under, and a re-assert under the new ones gives the
+        /// fan up instead of re-commanding it below the new floor (PR #676's Codex r2, 1).
+        var pendingBounds: FanControlEnvelope?
         /// Cycles in a row that could not read this fan. Reset by any successful read.
         var consecutiveReadFailures = 0
         /// Cycles in a row the actual speed has been short of the commanded target. Reset
@@ -160,6 +166,8 @@ extension ReclamationWatchdog {
         /// - Returns: `false`, having changed nothing, when `record(_:)` refused `target`.
         mutating func command(_ target: CommandedTarget) -> Bool {
             guard record(target) else { return false }
+            if let pendingBounds { admittedBounds = pendingBounds }
+            pendingBounds = nil
             actualDwellCycles = 0
             return true
         }

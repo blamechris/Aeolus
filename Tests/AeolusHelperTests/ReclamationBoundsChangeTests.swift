@@ -70,6 +70,61 @@ struct ReclamationBoundsChangeTests {
             #expect(faults.isEmpty)
         }
     }
+
+    /// Fan 0 is held at 4,228 RPM under 1,350 to 5,777. A same-lease re-apply registers it again
+    /// under bounds read as 1,350 to 6,500, and its target write is refused: nothing was
+    /// recorded under the new bounds. The firmware then takes the fan back and the bounds read is
+    /// 6,500, which is what the refused registration saved. The re-assert must still give the
+    /// fan up, and not re-command 4,228 RPM, a target the new envelope's floor would not admit
+    /// (PR #676's Codex r2, 1).
+    ///
+    /// The fix keeps `admittedBounds` tied to the last recorded target: a registration leaves its
+    /// bounds in `pendingBounds`, which `HeldFan.command(_:)` promotes when a target is recorded.
+    ///
+    /// **Mutation:** in `Registry.register`, replace the `if held[index]?.commanded == nil {…}`
+    /// line with `held[index]?.admittedBounds = bounds`, as before. Run: red on both
+    /// expectations, the fan re-engaged and commanded 4,228.
+    @Test("A refused re-apply under wider bounds does not relabel the held target")
+    func aRefusedReApplyDoesNotRelabelTheHeldTarget() async throws {
+        let machine = ReclamationMachine(
+            stages: [.nominal(), Moved.maximum.stage], fans: [0: .automatic(at: 1_800)])
+        try await machine.hold(fan: 0, commanding: 4_228)
+        let lease = try #require(await machine.leases.activeLease())
+        try await machine.watchdog.manualControlEngaged(
+            try commandableFan(0, declaring: .init(maximumRPM: 6_500)),
+            under: lease.id)
+        await machine.plane.advance()
+
+        await machine.watchdog.cycle()
+
+        #expect(await machine.commandedRPMs.isEmpty, "the old target was re-asserted")
+        #expect(await machine.didRestore(fan: 0), "the fan was not handed back")
+    }
+
+    /// The same re-apply, its target write accepted: the report is recorded under the new
+    /// bounds, so the re-assert under them is the ordinary one and the fan is not given up. It
+    /// keeps the fix from reading every re-apply under new bounds as a bounds change.
+    ///
+    /// **Mutation:** in `HeldFan.command(_:)`, delete the `admittedBounds = pendingBounds`
+    /// promotion. Run: red, the fan given up under bounds its own target was admitted under.
+    @Test("A re-apply under wider bounds whose target is recorded is re-asserted normally")
+    func aRecordedReApplyUnderWiderBoundsIsReasserted() async throws {
+        let machine = ReclamationMachine(
+            stages: [.nominal(), Moved.maximum.stage], fans: [0: .automatic(at: 1_800)])
+        try await machine.hold(fan: 0, commanding: 4_228)
+        let lease = try #require(await machine.leases.activeLease())
+        try await machine.watchdog.manualControlEngaged(
+            try commandableFan(0, declaring: .init(maximumRPM: 6_500)),
+            under: lease.id)
+        await machine.watchdog.commandedTarget(
+            CommandedTarget(fanIndex: 0, rpm: 4_700), under: lease.id)
+        await machine.plane.advance()
+
+        await machine.watchdog.cycle()
+
+        #expect(await machine.didRestore(fan: 0) == false, "the fan was given up")
+        #expect(await machine.leases.leaseCount == 1)
+    }
 }
 
 extension ReclamationWatchdog.Registry {
