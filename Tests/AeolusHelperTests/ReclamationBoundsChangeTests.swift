@@ -123,6 +123,7 @@ struct ReclamationBoundsChangeTests {
         await machine.watchdog.cycle()
 
         #expect(await machine.didRestore(fan: 0) == false, "the fan was given up")
+        #expect(await machine.commandedRPMs == [4_700], "the recorded target was not re-asserted")
         #expect(await machine.leases.leaseCount == 1)
     }
 }

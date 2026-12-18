@@ -17,8 +17,8 @@ import Testing
 struct PanicKeyClearOwedTests {
 
     /// **Mutation:** in `PlaneWriteLedger.issueMachineWideRestore()`, restore the unconditional
-    /// `state.forceKeySet = false`. Run: red on the durable register, which no longer holds
-    /// fan 0 after the second panic request, and on the second request's `Ftst = 0` count.
+    /// `state.forceKeySet = false`. Run: red on the ledger's flag, which reads cleared, and on
+    /// the durable register, which no longer holds fan 0 after the second panic request.
     @Test("Two panic requests under a key that will not clear leave the fan refused")
     func twoPanicRequestsKeepTheDurableRefusal() async throws {
         let plane = ScriptedControlPlane(

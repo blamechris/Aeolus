@@ -60,7 +60,10 @@ enum FirmwareWriteAnswer: Sendable, Hashable {
 ///   accepted (`recordForceKeyCleared()`, #678): a refused or unanswered clear does not prove the
 ///   register clear either, so the flag stays and the next `.fan(n)` restore with no engaged fan
 ///   left — the teardown's, `BoundedFanRestorer`'s retry, § 3's — issues the clear again. A
-///   machine-wide restore drops it when issued, as it clears the key whatever the flag says.
+///   machine-wide restore writes the clear whatever the flag says unless the key is recorded
+///   absent, when it owes nothing and drops the flag at issue. Otherwise it pays the flag the
+///   same way: only an accepted clear drops it, so a refused one stays owed (PR #676's Codex r2,
+///   2).
 /// - **The declared sizes** are each restore key's, as the preparation step's key-info reads
 ///   answered: what a restore writes zeros of (`restorePayload(for:)`).
 ///
