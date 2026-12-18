@@ -42,7 +42,8 @@ version negotiated with an installed helper."** Those are genuinely different cl
 at a `hello` handshake — a client outside `[minimumSupported, current]` is refused, with
 both sides' ranges in the refusal. `--version` cannot know what any installed helper
 actually accepts; only a real connection attempt can prove that. `fanctl status` is that
-connection attempt: it completes a `hello` and prints the version it *negotiated*, labelled
+connection attempt: it completes a `hello` and prints the helper's own protocol version
+(the one the helper stamps on its snapshot, not a per-connection negotiated value), labelled
 as such, beside the one this build speaks — see [below](#fanctl-status).
 
 ## Shell completions
@@ -381,7 +382,7 @@ range, the mode, the target, whether the system has reclaimed it and whether man
 available — with the reason and the advice for it when it is not (the same text
 `docs/RECOVERY.md` step 4 lists). Separately from the fans: who holds the manual-control lease,
 the helper's wall-clock estimate of its expiry, and whether it is self-renewing; whether a
-thermal emergency is active; the protocol version negotiated with the helper; and the time the
+thermal emergency is active; the helper's own protocol version; and the time the
 helper captured the snapshot.
 
 Everything is what the helper reported at that capture time. A **target** is what a lease
@@ -401,7 +402,7 @@ Two things it deliberately does not infer:
 
 ```
 $ fanctl status
-Helper 0.0.0-dev, negotiated XPC protocol 1 (helper accepts 1–1; fanctl 0.0.0-dev speaks 1).
+Helper 0.0.0-dev, helper's XPC protocol 1 (helper accepts 1–1; fanctl 0.0.0-dev speaks 1).
 Captured by the helper at 2026-09-21T14:13:20Z.
 
 Manual-control lease: none. No Aeolus client holds a manual-control lease.

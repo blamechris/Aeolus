@@ -40,10 +40,13 @@ struct FanctlOneShotOutputTests {
     /// `status --json` into a pipe that has room for less than the document, with a reader that
     /// starts reading a moment later. The whole document must arrive.
     ///
-    /// **The reader owns its end of the pipe, and closes it when it stops for any reason**,
-    /// including the cutoff (`SlowReader`). **The writer is closed in a `defer` as well as when
-    /// the command returns**, so a failed `#require` in between cannot leave the reader waiting
-    /// for an end that never comes.
+    /// **The reader owns its end of the pipe, and closes it when it stops for any reason**
+    /// (`SlowReader`). **The writer is closed in a `defer` as well as when the command returns**,
+    /// so a failed `#require` in between cannot leave the reader waiting for an end that never
+    /// comes.
+    ///
+    /// **The reader has no wall-clock cutoff on the command** (`aSlowReaderOutlastsAQuietWriter`
+    /// pins that), so how long the pool takes to schedule this test cannot make it fail.
     ///
     /// **Mutation:** write only what a refusal-free write takes and report the rest as a failure
     /// (`FileDescriptorWriterTests.toTheEndWaitsForTheReader` is the same guard at the writer).
@@ -69,6 +72,7 @@ struct FanctlOneShotOutputTests {
         out.fill(leavingFree: 300)
         let prefill = out.queued
         let reader = SlowReader(reading: out.reader)
+        defer { reader.writerClosed() }
         reader.start()
 
         var command = try #require(Fanctl.parseAsRoot(["status", "--json"]) as? Fanctl.Status)
@@ -92,6 +96,35 @@ struct FanctlOneShotOutputTests {
         #expect(json["schema"] as? Int == 1)
         #expect((json["fans"] as? [[String: Any]])?.count == 2)
         _ = harness.sessions
+    }
+
+    /// The reader is the part of `statusToASlowReader` that used to carry a 55 s wall-clock cutoff
+    /// (#675). This holds the property that replaced it at a scale a test can afford: a writer
+    /// that is quiet for longer than any fixed cutoff shorter than that scale is still read to
+    /// the end.
+    ///
+    /// **Mutation:** put a one-second cutoff back in `SlowReader`: a stored
+    /// `private let cutoffForMutation = Date().addingTimeInterval(1)`, and
+    /// `if now >= cutoffForMutation { return true }` as the first line of `isOverdue`. Run: red,
+    /// on `reader.received == Array("late".utf8)`. The reader has closed the pipe at one
+    /// second, the writer's write at 1.5 s fails with EPIPE, and `received` is empty. The 1.5 s
+    /// is a real-time quiet spell on the writer's own `Thread`; no pool task produces it.
+    @Test("A slow reader keeps reading through a quiet spell for a writer that is still open")
+    func aSlowReaderOutlastsAQuietWriter() async throws {
+        let pipe = try RealPipe()
+        let reader = SlowReader(reading: pipe.reader)
+        reader.start()
+        let writer = pipe.writer
+        BackgroundThread.run {
+            Thread.sleep(forTimeInterval: 1.5)
+            let bytes = Array("late".utf8)
+            _ = Darwin.write(writer, bytes, bytes.count)
+            Darwin.close(writer)
+        }
+        #expect(
+            await Self.eventually { reader.isFinished },
+            "the reader never saw the end of the stream")
+        #expect(reader.received == Array("late".utf8), "the reader left before the writer spoke")
     }
 
     // MARK: - A reader that is gone
@@ -179,26 +212,30 @@ struct FanctlOneShotOutputTests {
 /// The reading end of a pipe, on a thread of its own, that starts a moment late and stops when the
 /// writer has closed and the pipe is drained.
 ///
-/// **It owns its descriptor and closes it when it stops, for any reason**, including the cutoff. A
-/// writer blocked on a full pipe whose reader has gone but whose descriptor is still open has
-/// neither a consumer nor EPIPE and can stay blocked for good, in a syscall the suite's
-/// cooperative `.timeLimit` cannot cancel. Closing the descriptor gives it EPIPE, `status` ignores
-/// that, and the test fails on the truncated document instead of hanging the process.
+/// **It owns its descriptor and closes it when it stops, for any reason.** A writer blocked on a
+/// full pipe whose reader has gone but whose descriptor is still open has neither a consumer nor
+/// EPIPE and can stay blocked for good, in a syscall the suite's cooperative `.timeLimit` cannot
+/// cancel. Closing the descriptor gives it EPIPE, `status` ignores that, and the test fails on the
+/// truncated document instead of hanging the process.
 ///
-/// Not "until nothing arrives for a moment": the document arrives after the command's round trips
-/// to the helper, and on a runner that is starved a gap of more than two seconds there was seen on
-/// CI, twice, at the same head. A reader that had left by then took the pipe's prefill and nothing
-/// else, and the command, writing into an empty pipe, still exited 0.
+/// **There is no wall-clock cutoff on the command (#675).** The reader used to give up 55 seconds
+/// after it started, a bound counted from the moment it began reading, while the command it
+/// waits for runs on a cooperative-pool task. A pool that stalled the test task for longer than
+/// that (174.6 s was seen on CI, on a pool of one) made the reader leave first, and the test then
+/// failed on a truncated document for a reason that had nothing to do with the code. The reader
+/// now stays for as long as the command is writing, which is as long as the writer is open: it
+/// stops at end of file (the test closes the writer, in a `defer` too, so a failed `#require`
+/// cannot leave the reader waiting), on a read error, or `drainAfterTheWriterClosed` after the
+/// test says the writer is closed. None of those depends on how quickly the pool schedules the
+/// test, and the reader keeps draining throughout, so the writer is never left blocked on a pipe
+/// with nobody reading. A command that never returns is the suite's `.timeLimit` to end, as for
+/// any other test.
+///
+/// Not "until nothing arrives for a moment" either: the document arrives after the command's round
+/// trips to the helper, and on a runner that is starved a gap of more than two seconds there was
+/// seen on CI, twice, at the same head. A reader that had left by then took the pipe's prefill and
+/// nothing else, and the command, writing into an empty pipe, still exited 0.
 private final class SlowReader: Sendable {
-
-    /// The longest the reader waits for the command, counted from when it started reading.
-    ///
-    /// CI measured the test at **33 seconds** on a starved runner, at the head where it flaked
-    /// (the document arrives after the command's round trips to the helper, and every one of
-    /// them was slow); the old forty-five left twelve seconds of margin over it. Fifty-five is
-    /// 1.7 times that, and still under the suite's one-minute `.timeLimit`, so a reader that
-    /// gives up does so *before* the limit and the test fails on what it read, not on a timeout.
-    static let wholeRun: TimeInterval = 55
 
     /// How long the reader may take to see the end of the document once the writer has closed:
     /// the ten seconds `eventually` gives the test to see it finish. Every byte is already in the
@@ -231,18 +268,16 @@ private final class SlowReader: Sendable {
         }
     }
 
-    private func isOverdue(at now: Date, cutoff: Date) -> Bool {
-        if now >= cutoff { return true }
-        // Counted from when the writer closed, not from when the command began: how long the
+    private func isOverdue(at now: Date) -> Bool {
+        // Counted from when the writer closed, never from when the command began: how long the
         // command took says nothing about how long a drain should.
         guard let closed = closedAt.withLock({ $0 }) else { return false }
         return now >= closed.addingTimeInterval(Self.drainAfterTheWriterClosed)
     }
 
     private func read() {
-        let cutoff = Date().addingTimeInterval(Self.wholeRun)
         var chunk = [UInt8](repeating: 0, count: 8_192)
-        while !isOverdue(at: Date(), cutoff: cutoff) {
+        while !isOverdue(at: Date()) {
             var request = pollfd(fd: descriptor, events: Int16(POLLIN), revents: 0)
             let ready = poll(&request, 1, 250)
             if ready == 0 { continue }

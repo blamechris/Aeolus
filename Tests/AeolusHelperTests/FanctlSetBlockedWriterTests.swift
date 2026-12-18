@@ -21,7 +21,9 @@ import os
 /// What it takes for that to be a test and not a hope: the pump's thread is real, the clock is
 /// virtual, and a virtual hold can sleep ten seconds in the microseconds before a real thread
 /// has written a line it was handed. The clock's script quiesces first (`PumpRig.script`): it
-/// waits, in real time and for at most two seconds, until the pump has written what it can.
+/// waits until the pump has written what it can, or is parked in a write that will not finish,
+/// for up to `StallTolerantWait.deliveryBudget` of scheduled time (a runner stall is not spent
+/// from it).
 @Suite("fanctl set against an output that never drains", .timeLimit(.minutes(1)))
 struct FanctlSetBlockedWriterTests {
 

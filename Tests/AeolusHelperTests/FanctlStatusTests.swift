@@ -43,7 +43,7 @@ struct FanctlStatusTests {
 
         #expect(code == nil)
         let text = output.standardOutput
-        #expect(text.contains("negotiated XPC protocol \(AeolusXPCVersion.current)"))
+        #expect(text.contains("helper's XPC protocol \(AeolusXPCVersion.current)"))
         #expect(text.contains("Manual-control lease: held by \"Aeolus.app 0.3.0\""))
         #expect(text.contains("Fan 0"))
         #expect(text.contains("mode manualFixed · target 3000 RPM"))

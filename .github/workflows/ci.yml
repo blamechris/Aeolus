@@ -90,6 +90,12 @@ jobs:
       - name: Lending probes
         run: scripts/lending-probes/check.sh
 
+      # The build recorder's source-tree check (#680): `.swiftpm/` as every Full build leaves it
+      # is allowed, one holding a mirror configuration or any other entry is refused. It builds a
+      # throwaway repository and ad-hoc signed fixture binaries; it reads nothing of this tree.
+      - name: Build recorder tests
+        run: scripts/e4-build-record.test.sh
+
       - name: Test
         run: swift test --skip-build
 

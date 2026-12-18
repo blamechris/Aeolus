@@ -19,8 +19,11 @@ import Foundation
 /// - **Manual-control availability carries its reason and the advice for it** —
 ///   `ManualControlAvailability.Reason`'s own summary and recovery text from #310, not a
 ///   paraphrase that could drift from them.
-/// - **The version line says "negotiated"** because, unlike `fanctl --version`, this command
-///   has completed a `hello` with the helper that answered.
+/// - **The version line names the helper's protocol version, never a "negotiated" one.** The
+///   helper stamps every snapshot with its own `AeolusXPCVersion.current`; no negotiated
+///   version is carried back to the client, so against a helper newer than this `fanctl` the
+///   word "negotiated" would be false. Unlike `fanctl --version`, this command has completed
+///   a `hello` with the helper that answered, so the helper's range is a fact it can print.
 enum StatusCommand {
 
     typealias Reason = ManualControlAvailability.Reason
@@ -63,13 +66,13 @@ enum StatusCommand {
         let snapshotVersion = observation.snapshot.protocolVersion
         guard let helper = observation.helper else {
             return """
-                XPC protocol \(snapshotVersion) (this snapshot); fanctl \(Fanctl.toolVersion) \
-                speaks \(AeolusXPCVersion.current).
+                Helper's XPC protocol \(snapshotVersion) (this snapshot); \
+                fanctl \(Fanctl.toolVersion) speaks \(AeolusXPCVersion.current).
                 """
         }
         let range = helper.helperProtocolRange
         return """
-            Helper \(DisplayText.sanitised(helper.helperBuild)), negotiated XPC protocol \
+            Helper \(DisplayText.sanitised(helper.helperBuild)), helper's XPC protocol \
             \(snapshotVersion) (helper accepts \(range.minimumSupported)–\(range.current); \
             fanctl \(Fanctl.toolVersion) speaks \(AeolusXPCVersion.current)).
             """
