@@ -93,12 +93,27 @@ struct AppIconCatalogTests {
         #expect(properties[kCGImagePropertyHasAlpha] as? Bool == true, "\(name) has no alpha")
         let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
         #expect(try Self.bottomLeftAlpha(of: image) == 0, "\(name)'s corner is not transparent")
+        // The corner read alone fails open: the one-pixel buffer starts transparent, so a
+        // file that decodes to nothing (corrupt image data, or a fully transparent PNG)
+        // would pass it. The tile's middle is opaque at every size, so require that too.
+        #expect(try Self.centreAlpha(of: image) == 255, "\(name)'s centre is not opaque")
     }
 
-    /// The alpha of `image`'s bottom-left pixel, read by drawing the image into a one-pixel
-    /// RGBA context at its own size, so whatever pixel format the PNG decodes to, the byte
-    /// read is that corner's coverage.
+    /// The alpha of `image`'s bottom-left pixel.
     static func bottomLeftAlpha(of image: CGImage) throws -> UInt8 {
+        try alpha(of: image, atColumn: 0, row: 0)
+    }
+
+    /// The alpha of the pixel at `image`'s middle.
+    static func centreAlpha(of image: CGImage) throws -> UInt8 {
+        try alpha(of: image, atColumn: image.width / 2, row: image.height / 2)
+    }
+
+    /// The alpha of the pixel at `column`, `row`, counted from the bottom-left, read by drawing
+    /// the image into a one-pixel RGBA context at its own size, shifted so that pixel lands
+    /// in the context, so whatever pixel format the PNG decodes to, the byte read is that
+    /// pixel's coverage.
+    static func alpha(of image: CGImage, atColumn column: Int, row: Int) throws -> UInt8 {
         let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
         var pixel: [UInt8] = [0, 0, 0, 0]
         let drawn = pixel.withUnsafeMutableBytes { buffer -> Bool in
@@ -109,7 +124,8 @@ struct AppIconCatalogTests {
                     bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
             else { return false }
             context.interpolationQuality = .none
-            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+            context.draw(
+                image, in: CGRect(x: -column, y: -row, width: image.width, height: image.height))
             return true
         }
         try #require(drawn, "could not create a one-pixel bitmap context")

@@ -57,7 +57,10 @@ struct FanRowControlRootTests {
 
         try await scene.click { actions.chooseCustom(fan: 0, on: window.polling) }
 
-        try #require(await Support.eventually { await !scene.lease.entries.applies.isEmpty })
+        try #require(
+            await Support.eventuallyAfterStalls {
+                await !scene.lease.entries.applies.isEmpty
+            })
         #expect(await scene.lease.entries.acquires.map(\.fanIndices) == [[0]])
         #expect(await scene.lease.entries.applies == [[Self.setting(0, 2345)]])
         await window.close()
@@ -78,12 +81,18 @@ struct FanRowControlRootTests {
         }
         #expect(field.draft == nil)
         #expect(field.courtesy?.hasSuffix("clamped to 5777 RPM.") == true)
-        try #require(await Support.eventually { await scene.lease.entries.applies.count == 2 })
+        try #require(
+            await Support.eventuallyAfterStalls {
+                await scene.lease.entries.applies.count == 2
+            })
         try await Root.published(on: scene) { $0.target(forFan: 0)?.speed.rpm == 5777 }
 
         try await scene.click { actions.step(.down, from: .init(), fan: 0, on: window.polling) }
 
-        try #require(await Support.eventually { await scene.lease.entries.applies.count == 3 })
+        try #require(
+            await Support.eventuallyAfterStalls {
+                await scene.lease.entries.applies.count == 3
+            })
         let entries = await scene.lease.entries
         #expect(entries.acquires.count == 1, "one lease")
         #expect(
@@ -114,7 +123,10 @@ struct FanRowControlRootTests {
         #expect(await scene.lease.entries.releases == [held.lease.id])
 
         await scene.lease.helper.answerParked(.release)
-        try #require(await Support.eventually { await scene.lease.entries.applies.count == 2 })
+        try #require(
+            await Support.eventuallyAfterStalls {
+                await scene.lease.entries.applies.count == 2
+            })
         let entries = await scene.lease.entries
         #expect(entries.acquires.map(\.fanIndices) == [[0, 1], [0]])
         #expect(entries.applies.last == [Self.setting(0, 3000)])
@@ -145,7 +157,10 @@ struct FanRowControlRootTests {
         #expect(await scene.lease.driver.state.isLost)
 
         try await scene.click { _ = actions.submit("3500", fan: 0, on: window.polling) }
-        try #require(await Support.eventually { await scene.lease.entries.acquires.count == 2 })
+        try #require(
+            await Support.eventuallyAfterStalls {
+                await scene.lease.entries.acquires.count == 2
+            })
         #expect(await scene.lease.entries.acquires.last?.fanIndices == [0])
         await window.close()
         await scene.finish()

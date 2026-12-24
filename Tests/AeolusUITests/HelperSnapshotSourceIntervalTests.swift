@@ -37,7 +37,7 @@ struct HelperSnapshotSourceIntervalTests {
     private static func settle(
         _ source: HelperSnapshotSource, on settling: GatedPollingClock
     ) async throws {
-        try #require(await Support.eventually { await settling.parkedCount >= 1 })
+        try #require(await Support.eventuallyAfterStalls { await settling.parkedCount >= 1 })
         await settling.release()
         try #require(await Support.settle { !source.isWaitingForTheIntervalToSettle })
     }

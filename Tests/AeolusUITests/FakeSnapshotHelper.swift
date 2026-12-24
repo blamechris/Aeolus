@@ -180,6 +180,12 @@ enum SnapshotTestSupport {
     /// A bounded wait on something an actor holds: yields until `condition` holds, for at most
     /// `turns` turns, and says whether it did. For a step a mutation can stop from happening,
     /// so the mutation is a red at the next line and not a minute's wait.
+    ///
+    /// **Which wait to use.** A yield budget is spent in microseconds when a runner stalls the
+    /// process, so a wait that must come out true takes `eventuallyAfterStalls` instead (#636).
+    /// This one stays for a wait that may come out false, such as a check that something has
+    /// *not* happened: it ends fast when the code is right, whereas the stall-tolerant wait
+    /// would spend its whole ceiling there.
     @MainActor
     static func eventually(turns: Int = 10_000, _ condition: () async -> Bool) async -> Bool {
         for _ in 0..<turns {

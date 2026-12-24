@@ -22,7 +22,7 @@ extension FanRowControlRootTests {
         _ matches: @escaping @Sendable (LeaseDriverState) -> Bool
     ) async throws {
         try #require(
-            await Support.eventually {
+            await Support.eventuallyAfterStalls {
                 Array(await scene.lease.entries.dropFirst(mark)).states.contains(where: matches)
             }, "the driver did not get there")
         let root = scene.root
