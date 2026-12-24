@@ -51,7 +51,8 @@ import SMCCore
 ///
 /// It does not run in a build with no helper, where the source can never license anything. A
 /// separate loop rather than a shorter tick: the tick's cadence is the user's and costs SMC
-/// reads on the direct path, and the watch's costs nothing.
+/// reads on the direct path, and the watch's costs nothing. A source that published every change
+/// would need a timer for expiry anyway, which is this loop by another name.
 ///
 /// ## Refresh design
 ///
