@@ -153,26 +153,36 @@ mechanism merged and a reader will otherwise assume the decision and the tree ag
 decision above is normative and is left as the #136 review settled it; this section is the
 audit against the tree, and where the two disagree the disagreement is recorded here rather
 than by quietly editing the decision down to what shipped.** Every `file:line` in the D1
-entries below was read against `main` at `456124f`, not taken from #136's description, and
-should be read there: the files have moved since. Naming the sha is the point — the citations
-in the version of this section written at `c913448` had already drifted by one merge. The D2
+entries below was first read against `main` at `456124f`, not taken from #136's description.
+Those lines drifted: #171 split `ReclamationSignals.swift` out of the watchdog, and later work grew
+it. **They were re-located on 2026-12-24 ([#218](https://github.com/blamechris/Aeolus/issues/218))
+against `main` at `679d173`, and each is cited by symbol with the line as a hint that holds at that
+sha only.** Naming the sha is the point — the citations in the version of this section written at
+`c913448` had already drifted by one merge, and the `456124f` ones by a good deal more. Where the
+symbol and the line disagree, the symbol is right. The D2
 entries were rewritten when D2 was built, in
 [#342](https://github.com/blamechris/Aeolus/pull/342), and cite symbols rather than lines, for
 the same reason.
 
 **Landed.** `currentRuling()`
-(`Sources/AeolusHelper/Safety/ReclamationWatchdog.swift:289`) reads the latch and asks
-`SafetyArbiter.ruling(for:incumbent:)` (`Sources/AeolusHelper/Safety/SafetyPrecedence.swift:200`)
+(`Sources/AeolusHelper/Safety/ReclamationWatchdog.swift:413`) reads the latch and asks
+`SafetyArbiter.ruling(for:incumbent:)` (`Sources/AeolusHelper/Safety/SafetyPrecedence.swift:207`)
 per write; the `ruling:` threading is gone from `cycle()` → `examine` → `diverged`; the first
-of D1's two pre-write rulings sits immediately before the write path at `:403`; the
-post-`readEnvelope` **`held` re-fetch** is at `:501`; and the file states the general rule
-once, at `:243` — *"re-fetch `held[index]` after every `await`, and treat its absence as an
-instruction to stop rather than as a no-op"*.
+of D1's two pre-write rulings is `diverged`'s `guard await currentRuling().permitsWrite`
+(`ReclamationWatchdog.swift:521`), asked before any write of that path; the
+post-`readEnvelope` **`held` re-fetch** is the `guard registry.reassertTarget(ofFan:under:)` in
+`reassert(fanAt:heldUnder:attempt:reengaging:)` (`:627`); and the file states the general rule
+once, in `cycle()`'s doc comment at `:325` — *"Re-fetch the fan's record after every
+`await`; an absent record, or one under another lease, means stop rather than a no-op"* (the
+wording has been tightened since `456124f`, which quoted it as "re-fetch `held[index]` …"; the rule is the
+same, and since #357 the re-fetch is by identity, not presence).
 
 D1's residual was discharged by the **second** of the two mechanisms above: `reassert` re-reads
 the ruling after its writes and calls `finaliseRelease` if §3 latched underneath them
-(`:544`). The re-assert did **not** register with §3, and a refused undo emitted
-`reclamationFanMayStillBePinned` (`:670`) and nothing more.
+(`guard await currentRuling().permitsWrite` after the re-assert's writes, `:752`). The re-assert
+did **not** register with §3, and a refused undo emitted `reclamationFanMayStillBePinned` and
+nothing more — that emission now lives in `handBack(fanAt:)` (`:985`), which the driver's hand-back
+refusal reaches, rather than in the re-assert's own undo.
 
 **#181 landed both of D1's mechanisms, and the second pre-write ruling, in ADR 0014's
 `EngagementDriver`** (slice A4 of [#9](https://github.com/blamechris/Aeolus/issues/9)). Cited by
@@ -289,13 +299,15 @@ both writes landing above the ceiling after a latch inside the envelope read; it
 in the same change, as the refusal-before-write case and a separate case for a latch after
 the ruling.
 
-**Three doc comments still describe the retired per-sweep ruling** — `:116` and `:735` name the
-removed `examine(fanAt:ruling:)` signature, and `:131` documents the latch as *"read once per
-cycle to decide the incumbent"*. Pre-existing in `c913448` and comment-only, so out of scope
-for a documentation change that carries no test, but recorded here because `:131` is the exact
-sentence a future editor would cite to re-hoist the ruling under #134's read budget — the
-re-hoist this ADR's D1 argues against at length.
-[#191](https://github.com/blamechris/Aeolus/issues/191) owns them.
+**Three doc comments described the retired per-sweep ruling** — two named the removed
+`examine(fanAt:ruling:)` signature, and one documented the latch as *"read once per cycle to decide
+the incumbent"*. Pre-existing in `c913448` and comment-only, so out of scope for a documentation
+change that carries no test, but recorded here because the third was the exact sentence a future
+editor would cite to re-hoist the ruling under #134's read budget — the re-hoist this ADR's D1
+argues against at length. [#191](https://github.com/blamechris/Aeolus/issues/191) owned them. **At
+`679d173` two are gone, and the third remains:** the *"read once per cycle"* sentence is replaced
+by `ReclamationWatchdog.swift:393`'s *"Why this is not read once per sweep any more"*, and one
+reference to `examine(fanAt:ruling:)` survives, in `ReclamationSignals.swift:70`.
 
 The entry for `FanRestoring`'s "must log it and keep trying" contract is gone: #110 closed on
 2026-09-05, and `Sources/AeolusHelper/Lease/FanRestoring.swift` now says a conformer gives up
@@ -495,7 +507,7 @@ mechanism exists: the correction belongs to the actor that performed the write.
 | Assumption | Basis | If it fails |
 |---|---|---|
 | A latch read costs an actor hop, not an SMC turn | `ThermalEmergencyLatch` is an actor over one optional reading (`engagedBy: CriticalTemperature?`, with `isActive` computed from it), read with no I/O | Per-write rulings acquire a real cost and #134's budget has to price them; the ruling still may not be hoisted, so the answer would be fewer writes rather than a staler check |
-| §3 latches within one cycle of a temperature crossing the ceiling | `ThermalSupervisor` polls at 1 Hz and `fire(_:from:)` engages the latch as it goes | §5's one-cycle blind window widens; the undo at `:544` is what still bounds the damage, and it becomes the only thing that does |
+| §3 latches within one cycle of a temperature crossing the ceiling | `ThermalSupervisor` polls at 1 Hz and `fire(_:from:)` engages the latch as it goes | §5's one-cycle blind window widens; the undo at `:752` (located at `679d173`) is what still bounds the damage, and it becomes the only thing that does |
 | A restore refused once may still succeed later | ADR 0007's keystone — the restore depends on no trusted data | The undo path's residual becomes unbounded, and D1's registration half stops being optional |
 | The lease table is cheap to interrogate per fan per cycle | `LeaseAuthority` is an actor over an in-memory table capped at one entry today | D2's liveness query needs a cache with its own staleness story, which is the problem it was written to remove — escalate rather than caching |
 | Restore-and-forget is the right action for `.leaseLapsed` | ADR 0007: the terminal action is the one that depends on nothing | Unchanged — there is no weaker action available, and no stronger one is legitimate for a fan nobody holds |

@@ -7,11 +7,15 @@ body:
       value: |
         **If your fans are stuck right now, fix that first.**
         [docs/RECOVERY.md](https://github.com/blamechris/Aeolus/blob/main/docs/RECOVERY.md)
-        walks through it — `fanctl reset --all` handles almost every case, and quitting
-        Aeolus returns the fans to automatic within about 30 seconds.
+        walks through it. On the current build the helper cannot write to the fans at all,
+        so `fanctl reset --all` and quitting Aeolus restore nothing, because nothing of
+        Aeolus's can have taken a fan off automatic. Another fan-control app can, so quit
+        that app first (step 1 of that document). If your fans are still wrong, the steps
+        that work today are the helper stop and the reboot and SMC-reset steps after it
+        (steps 5, 7 and 8).
 
-        Then come back and tell us what happened. A report that needed step 5 of that
-        document when it should have needed step 2 is exactly the kind of bug we want.
+        Then come back and tell us what happened. A report that needed step 7 of that
+        document when it should have needed step 5 is exactly the kind of bug we want.
 
   - type: textarea
     id: what-happened
