@@ -107,9 +107,10 @@ know**.
   physical sensor, agreeing to three decimal places).
 - **`community`** — this is the reported consensus, or it matches what other public
   sources say, but nobody working on this project has independently confirmed it on
-  hardware they own. `F0Md`/`F1Md` (the mode keys) sit here: the reported "0 = automatic"
-  convention matches what this project reads, but nothing has forced a write and watched
-  the fans respond — see `docs/SMC-RESEARCH.md`. `TB0T`/`TB1T`/`TB2T` sit at `guess`
+  hardware they own. `F0Md`/`F1Md` (the mode keys) sit here: Apple's own
+  management sets the byte to `0` while a fan spins and `3` while it has stopped it
+  (Mac16,5, macOS 27.2), with `1` as the forced value; nothing has forced a write and watched
+  the fans respond — see `docs/SMC-RESEARCH.md`'s P1 section. `TB0T`/`TB1T`/`TB2T` sit at `guess`
   instead — see below and `docs/SMC-RESEARCH.md`'s "TB0T/TB1T/TB2T versus the real gas
   gauge" section for why a battery meaning was never actually confirmed for them, despite
   an earlier version of this document claiming otherwise.

@@ -71,7 +71,7 @@
       "label": "Fan 0 Mode",
       "category": "fan",
       "confidence": "community",
-      "source": "docs/SMC-RESEARCH.md § Fan topology and the Ftst key — reads 0x00 while thermalmonitord holds automatic control, matching the reported \"0 = automatic\" mode-key convention, but not yet confirmed by a write (E4)"
+      "source": "docs/SMC-RESEARCH.md § Apple's own management reads F<n>Md = 3 when it stops the fans, and 0 when it spins them (P1, Mac16,5 / macOS 27.2) — Apple's own set is {0, 3}: 0 while the fan spins, 3 while Apple has stopped it; 1 is the value this project forces, not yet confirmed by a write (E4)"
     },
     {
       "key": "F1Md",
@@ -79,7 +79,7 @@
       "label": "Fan 1 Mode",
       "category": "fan",
       "confidence": "community",
-      "source": "docs/SMC-RESEARCH.md § Fan topology and the Ftst key — reads 0x00 while thermalmonitord holds automatic control, matching the reported \"0 = automatic\" mode-key convention, but not yet confirmed by a write (E4)"
+      "source": "docs/SMC-RESEARCH.md § Apple's own management reads F<n>Md = 3 when it stops the fans, and 0 when it spins them (P1, Mac16,5 / macOS 27.2) — Apple's own set is {0, 3}: 0 while the fan spins, 3 while Apple has stopped it; 1 is the value this project forces, not yet confirmed by a write (E4)"
     },
     {
       "key": "TR0Z",
