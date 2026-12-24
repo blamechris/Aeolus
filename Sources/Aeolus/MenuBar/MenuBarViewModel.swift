@@ -43,6 +43,9 @@ public final class MenuBarViewModel: ObservableObject {
     /// are, or why nothing is tracked, as the window's fan pane does.
     @Published public private(set) var controlSource: ControlSource = .notTracked(
         .nothingReadYet)
+    /// Mirrors `PollingViewModel.readingSource`, so the dropdown says where its readings came
+    /// from as the sensor pane does.
+    @Published private(set) var readingSource: ReadingSource = .none
     /// Whether the helper reports **any** fan reclaimed by the system — every fan in the
     /// poll, not only the ones selected as readouts, so a reclamation is never hidden by a
     /// selection that left its fan out.
@@ -130,6 +133,7 @@ public final class MenuBarViewModel: ObservableObject {
         self.lastUpdated = polling.lastUpdated
         self.thermalEmergency = polling.thermalEmergency
         self.controlSource = polling.controlSource
+        self.readingSource = polling.readingSource
         self.isAnyFanReportedReclaimed = polling.fans.contains { $0.control.reportsReclamation }
 
         let fans = polling.fans
