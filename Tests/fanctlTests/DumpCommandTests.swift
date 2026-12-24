@@ -176,6 +176,52 @@ struct DumpRuntimeErrorAndKeyFilterTests {
         #expect(tooLong?.contains("VP3bb") == true)
     }
 
+    @Test("keyFilterFormatError states SMCKey's byte rule and counts bytes")
+    func formatErrorStatesByteRule() {
+        let message = keyFilterFormatError("toolongkey")
+        #expect(
+            message
+                == "--key must be exactly four bytes, each printable ASCII (0x20 to 0x7E, e.g. "
+                + "VP3b); got 'toolongkey' (10 bytes).")
+    }
+
+    @Test("A control byte is escaped, never echoed, and the count is of bytes")
+    func formatErrorEscapesControlByte() {
+        // Four Characters and four bytes, but 0x01 is outside SMCKey's alphabet: the old
+        // message called this "(4 characters)" and wrote the raw byte to the terminal.
+        let message = keyFilterFormatError("ab\u{01}c")
+        #expect(
+            message
+                == "--key must be exactly four bytes, each printable ASCII (0x20 to 0x7E, e.g. "
+                + "VP3b); got 'ab\\x01c' (4 bytes).")
+        #expect(message?.unicodeScalars.allSatisfy { $0.value >= 0x20 && $0.value <= 0x7E } == true)
+    }
+
+    @Test("CR LF is two bytes, not one character, and is escaped")
+    func formatErrorCountsCRLFAsTwoBytes() {
+        // "ab\r\nc" is four Characters (CR LF is one) and five bytes.
+        let message = keyFilterFormatError("ab\r\nc")
+        #expect(message?.contains("got 'ab\\x0D\\x0Ac' (5 bytes).") == true)
+        #expect(message?.contains("\r") == false)
+        #expect(message?.contains("\n") == false)
+    }
+
+    @Test("Non-ASCII and backslash input is escaped byte by byte")
+    func formatErrorEscapesNonASCIIAndBackslash() {
+        // U+00E9 is one Character and two bytes; the backslash doubles so a typed escape
+        // cannot pass for one this function wrote.
+        let message = keyFilterFormatError("a\u{E9}\\b")
+        #expect(message?.contains("got 'a\\xC3\\xA9\\\\b' (5 bytes).") == true)
+    }
+
+    @Test("A long refused key is cut for display but its full byte count is stated")
+    func formatErrorBoundsLongInput() {
+        let message = keyFilterFormatError(String(repeating: "x", count: 1000))
+        #expect(message?.contains("(1000 bytes).") == true)
+        #expect((message?.count ?? .max) < 200)
+        #expect(message?.contains("...") == true)
+    }
+
     @Test("keyFilterNotFoundMessage names the key and the declared count")
     func notFoundMessageIsSpecific() {
         let message = keyFilterNotFoundMessage(key: "ZZZZ", declaredCount: 3385)
@@ -445,6 +491,47 @@ struct DumpFormatterTests {
         #expect(row["byteOrder"] as? String == "little-endian")
         #expect(row["bytes"] as? String == "8020e73f")
         #expect(row["error"] == nil || row["error"] is NSNull)
+    }
+
+    /// Pins the whole document, byte for byte, so routing `--json` through the shared
+    /// `FanctlJSON.encode(_:)` (#206) is held to changing nothing a reporter's pasted dump
+    /// or a script's parser sees: pretty-printed, sorted keys, no trailing newline.
+    @Test("JSON output is byte-identical to the pretty-printed, sorted-keys document")
+    func jsonIsByteIdentical() throws {
+        let failedEntry = DumpEntry.forKeyInfoFailure(
+            index: 201, key: try #require(SMCKey("BDFU")), description: "boom")
+        let json = try DumpFormatter.renderJSON(
+            entries: [Self.vp3bEntry, failedEntry], generation: .modern,
+            declaredKeyCount: 2, crossCheck: Self.matchingCrossCheck)
+        let expected = """
+            {
+              "crossCheck" : {
+                "declaredCount" : 3385,
+                "keyExistsPastDeclaredCount" : false,
+                "matches" : true,
+                "walkedCount" : 3385
+              },
+              "declaredKeyCount" : 2,
+              "entries" : [
+                {
+                  "attributes" : 133,
+                  "byteOrder" : "little-endian",
+                  "bytes" : "8020e73f",
+                  "dataSize" : 4,
+                  "index" : 42,
+                  "key" : "VP3b",
+                  "type" : "flt "
+                },
+                {
+                  "error" : "READ_KEYINFO failed: boom",
+                  "index" : 201,
+                  "key" : "BDFU"
+                }
+              ],
+              "generation" : "modern"
+            }
+            """
+        #expect(json == expected)
     }
 
     @Test("JSON output omits the crossCheck object when it could not be computed")

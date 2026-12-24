@@ -64,6 +64,11 @@
 # (`swift build --target`, see below), which rebuilds that target if its sources changed since the
 # build before this one and writes only to `.build`. Run it after `swift build`, from anywhere in
 # the repository.
+#
+# Locally, on Swift 6.4's default build system, `swift build --target AeolusHelper` does not refresh
+# `.build/out/Products/Debug/AeolusHelper.swiftmodule`, which is the module the probes compile
+# against, so run a full `swift build` first. CI uses the native build system and runs the full
+# build before this step, so it is unaffected (#494).
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -91,7 +96,9 @@ trap 'rm -rf "${out}"; [ "${finished}" -eq 1 ] || exit 1' EXIT
 # This stops at the first failure, and before any probe, because a probe's result against a module
 # that is not current means nothing: a run that went on would print `ok:` lines that are not true.
 # A probe that imports a module not listed here fails below, so this list cannot quietly fall
-# behind the probes.
+# behind the probes. The imports are read by the compiler (`swiftc -emit-imported-modules`), so
+# `internal import`, an indented import, a tab after `import`, a second import after `;` and
+# `import struct X.Y` (module `X`) are all seen; no regular expression stands in for the parser.
 guarded="AeolusHelper AeolusLeaseControl AeolusXPCClient"
 for target in ${guarded}; do
     if swift build --target "${target}" > "${out}/target" 2>&1; then
@@ -122,6 +129,14 @@ echo "modules: ${modules}"
 # Whether every module probe $1 imports is one the guard above asked SwiftPM about.
 imports_only_guarded() {
     local imported status=0
+    # The compiler names every module the file imports, however the import is spelled, and not a
+    # word in a comment or an inactive `#if` branch. If it could not parse the file there is no
+    # list to trust, so that is a failure of its own rather than an empty list.
+    if ! swiftc -emit-imported-modules -parse-as-library "$1" -o "${out}/imports" 2> "${out}/imports-err"; then
+        echo "error: swiftc could not read the imports of $(basename "$1"):"
+        cat "${out}/imports-err"
+        return 1
+    fi
     while IFS= read -r imported; do
         case " ${guarded} " in
             *" ${imported} "*) ;;
@@ -131,7 +146,7 @@ imports_only_guarded() {
                 status=1
                 ;;
         esac
-    done < <(sed -n -E 's/^(@[A-Za-z_]+(\([^)]*\))? +)*import +([A-Za-z0-9_]+).*$/\3/p' "$1")
+    done < "${out}/imports"
     return "${status}"
 }
 
