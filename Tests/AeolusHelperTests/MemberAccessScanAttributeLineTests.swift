@@ -81,9 +81,11 @@ struct MemberAccessScanAttributeLineTests {
             ],
             """
             a line that holds a declaration is not a modifier line, whatever its attribute \
-            argument contains. Read as one, `old` would lend its `private` to `shown` and \
-            `older` to `alsoShown`, which fails open: a non-private member judged private. \
-            Found \(methods.map { "\($0.name):\($0.isPrivate)" }).
+            argument contains. Read as one, the `(` inside the string would be counted as an \
+            attribute left open, the unclosed run would consume the declaration it stands on, \
+            and `old` and `older` would leave the population: the test goes red because they \
+            are dropped. Nothing is lent to the next member here, because a `}` line ends \
+            every run. Found \(methods.map { "\($0.name):\($0.isPrivate)" }).
             """
         )
     }
@@ -121,6 +123,24 @@ struct MemberAccessScanAttributeLineTests {
             ])
         #expect(tokens("    nonisolated(unsafe)  // why") == ["nonisolated(unsafe)"])
         #expect(tokens(#"    @available(*, message: "see https://x.y") public"#)?.last == "public")
+        #expect(
+            tokens(#"    @available(*, message: "a \" (")"#) != nil,
+            """
+            an escaped quote does not end the string, so the `(` after it is inside the string \
+            and the line closes. Without the escape branch in `parenthesisDepth` the quote ends \
+            the string, the `(` opens an attribute nothing closes, and the line is not a \
+            modifier line. One escaped quote, because two balance each other with or without \
+            the branch.
+            """
+        )
+        #expect(
+            tokens(#"    @available(*, message: "a \" // b") public"#)?.last == "public",
+            """
+            an escaped quote does not end the string, so the `//` after it is inside the string \
+            and is not a comment. Without the escape branch in `strippingTrailingComment` the \
+            quote ends the string, the `//` cuts the line, and the `public` after it is lost.
+            """
+        )
         #expect(
             tokens(#"    @available(*, message: "say \"hi\" (") private func old() {"#) == nil,
             """

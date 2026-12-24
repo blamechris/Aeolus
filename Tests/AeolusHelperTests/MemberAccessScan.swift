@@ -67,25 +67,22 @@ import Testing
 /// sits in, which is on no member's line: `public extension HelperClient {` is
 /// `extensionHeaders(of:inTarget:)`'s.
 ///
-/// ## The four-space indent, and the gate that actually holds it
+/// ## The member indent, and the gate that actually holds it
 ///
-/// A member is recognised at exactly four spaces of indent. Nothing here enforces that —
-/// **`swift format lint --recursive --strict Sources`, which CI runs, is the gate**, because
-/// four-space indentation is `.swift-format`'s `indentation` setting rather than a rule of
-/// Swift. A member written at any other indent is therefore invisible to this scan and red in
-/// that gate, and the two facts are one sentence apart here because a scan whose precondition
-/// is held somewhere else reads as though it held the precondition itself.
+/// A member is recognised at four spaces of indent, or deeper beneath a modifier-only run that
+/// starts at four ([#605](https://github.com/blamechris/Aeolus/issues/605)). Nothing here
+/// enforces the four: **`swift format lint --recursive --strict Sources`, which CI runs, is the
+/// gate**, because four-space indentation is `.swift-format`'s `indentation` setting rather than
+/// a rule of Swift. A declaration written on one line at any other indent is therefore invisible
+/// to this scan and red in that gate.
 ///
-/// **One spelling is the exception, and the formatter is not its gate:** a modifier alone on a
-/// line, the declaration beneath it at eight spaces, is what `swift format` writes for a
-/// declaration broken after its modifier, and it passes `--strict`. The declaration line is
-/// read as a nested member and skipped, so **a member written so is in no population, whether
-/// it is new or an existing one widened in that spelling**: `private let deadlines` rewritten
-/// as `public` over `        let deadlines` compiles, exits `--strict` 0, and left the client
-/// access and seam suites green ([#605](https://github.com/blamechris/Aeolus/issues/605)).
-/// What still sees it: an acknowledged member goes missing from its list, and a member a suite
-/// names and judges with `declaration(of:in:from:)`, which reads the line above, is red.
-/// `MemberAccessScanSpellingTests` pins the blind spot as a limit.
+/// **One spelling is not the formatter's to gate, and the scan reads it instead:** a modifier
+/// alone on a line, the declaration beneath it at eight spaces, is what `swift format` writes
+/// for a declaration broken after its modifier, and it passes `--strict`. Before #605 that line
+/// was skipped as a nested member, so a member written so, new or widened, was in no population.
+/// `isMemberLine(at:in:)` now decides, and `member(in:preceded:runsFromMemberIndent:keyword:)`,
+/// `multipleBindings(inSource:)` and `accessorBlock(of:in:)` all take its answer. A declaration
+/// whose run starts deeper than four is a nested type's and is not read.
 enum MemberAccessScan {
 
     enum Keyword {
@@ -198,9 +195,10 @@ enum MemberAccessScan {
     static func members(inSource code: String, keyword: Keyword) -> [Member] {
         let lines = code.split(separator: "\n", omittingEmptySubsequences: false)
         return lines.indices.compactMap { index in
-            member(
+            guard isMemberLine(at: index, in: lines) else { return nil }
+            return member(
                 in: lines[index], preceded: precedingModifiers(above: index, in: lines),
-                keyword: keyword)
+                runsFromMemberIndent: true, keyword: keyword)
         }
     }
 
@@ -214,10 +212,17 @@ enum MemberAccessScan {
     /// tokens**, so a line above can add to a member's spelling and privacy and can never change
     /// what the line itself parses as: a run walked together with the line let an attribute that
     /// never closed consume the declaration beneath it (#606's review).
+    ///
+    /// The line is read at exactly four spaces, or at any deeper indent when
+    /// `runsFromMemberIndent` says the modifier run above it starts at member indent: the
+    /// formatter's two-line spelling, which `isMemberLine(at:in:)` decides from the lines around
+    /// this one and a lone line cannot.
     static func member(
-        in line: Substring, preceded: [Substring] = [], keyword: Keyword
+        in line: Substring, preceded: [Substring] = [], runsFromMemberIndent: Bool = false,
+        keyword: Keyword
     ) -> Member? {
-        guard line.hasPrefix("    "), !line.hasPrefix("     ") else { return nil }
+        let own = indent(of: line)
+        guard own == 4 || (runsFromMemberIndent && own > 4) else { return nil }
         let written = line.drop(while: { $0 == " " }).split(separator: " ")
         var above = preceded
         var tokens = written
@@ -329,11 +334,15 @@ enum MemberAccessScan {
     /// than in either.
     static func accessorBlock(of name: String, in code: String) throws -> String? {
         let declaration = try NSRegularExpression(
-            pattern: #"(?m)^    (?:[^\s]+ )*var \#(name)\s*:"#)
+            pattern: #"^ +(?:[^\s]+ )*var \#(name)\s*:"#)
+        let lines = code.split(separator: "\n", omittingEmptySubsequences: false)
+        let found = lines.indices.lazy.filter { isMemberLine(at: $0, in: lines) }.compactMap {
+            declaration.firstMatch(
+                in: code, range: NSRange(lines[$0].startIndex..<lines[$0].endIndex, in: code)
+            ).flatMap { Range($0.range, in: code) }
+        }.first
         guard
-            let match = declaration.firstMatch(
-                in: code, range: NSRange(code.startIndex..., in: code)),
-            let found = Range(match.range, in: code),
+            let found,
             let open = code[found.upperBound...].firstIndex(where: { "{=\n".contains($0) }),
             code[open] == "{"
         else { return nil }

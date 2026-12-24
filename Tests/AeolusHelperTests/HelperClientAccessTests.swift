@@ -34,8 +34,9 @@ import Testing
 /// `onlyTheAcknowledgedPropertiesAreNonPrivate` and its method half are what catch the
 /// widening nobody listed, and they scan every file the actor is written in, so a member
 /// cannot be widened simply by being written in a new one. They compare each member **as
-/// spelled** (#604), so `public` on an acknowledged one is red, bar the exception below; an
-/// `extension`'s own modifier is `HelperClientExtensionAccessTests`'s.
+/// spelled** (#604), so `public` on an acknowledged one is red, however it is written (#605 made
+/// the two-line spelling readable); an `extension`'s own modifier is
+/// `HelperClientExtensionAccessTests`'s.
 ///
 /// ## What this suite cannot see, stated rather than implied
 ///
@@ -45,13 +46,11 @@ import Testing
 /// separate question of what the client may **keep** is `HelperClientStateSeamTests`, which
 /// forbids a stored snapshot or lease whatever its access level.
 ///
-/// It reads a member at four spaces, so **a member in the formatter's two-line spelling** — a
-/// modifier alone on a line, the declaration under it at eight — is in no population here,
-/// whether new or already there ([#605](https://github.com/blamechris/Aeolus/issues/605)):
-/// `private let deadlines` rewritten as `public` over `        let deadlines` passes `swift format
-/// --strict` and every client access and seam test. Only an acknowledged member (it goes
-/// missing) and the ones `declaration(of:in:from:)` judges, in `mustStayPrivate` and
-/// `mustHaveAPrivateSetter`, are guarded in that spelling.
+/// It reads a member at four spaces, and **a member in the formatter's two-line spelling** — a
+/// modifier alone on a line at four, the declaration under it at eight — as well
+/// ([#605](https://github.com/blamechris/Aeolus/issues/605)): `private let deadlines` rewritten
+/// as `public` over `        let deadlines` passes `swift format --strict`, and is now red on
+/// `onlyTheAcknowledgedPropertiesAreNonPrivate`, as a new member in that spelling is.
 @Suite("The XPC client's own state stays private to HelperClient.swift")
 struct HelperClientAccessTests {
 
@@ -177,7 +176,7 @@ struct HelperClientAccessTests {
     /// privilege boundary a new *public* property is at least as much of an event as a new
     /// internal one, so the list pins how each member is exposed too: `public var
     /// currentGeneration` is a different string and fails like an unlisted property. That
-    /// makes "a widening cannot hide by being a bigger one" true, bar the two-line spelling
+    /// makes "a widening cannot hide by being a bigger one" true, in the two-line spelling too
     /// (#605), as it was not before #604: the entries were bare names, so a member
     /// acknowledged as `internal` could be made `public` with the whole suite green. An
     /// `internal` written out is a respelling too.
@@ -201,8 +200,8 @@ struct HelperClientAccessTests {
     ///
     /// **Mutation:** drop the `private` from `private let deadlines: HelperClientDeadlines`, an
     /// injected `let` on no list here. Run: red on `onlyTheAcknowledgedPropertiesAreNonPrivate`
-    /// alone, naming it — the half that catches a widening nobody wrote down, in the one-line
-    /// spelling only (#605). **Mutation:** respell `var currentGeneration` as `public var
+    /// alone, naming it — the half that catches a widening nobody wrote down, in either spelling
+    /// (#605). **Mutation:** respell `var currentGeneration` as `public var
     /// currentGeneration`. Run: red on the same test alone, naming both spellings.
     private static let acknowledgedNonPrivateProperties: Set<String> = [
         "public var negotiated",
