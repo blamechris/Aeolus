@@ -56,11 +56,10 @@ import Testing
 /// file assigning to `hasInvalidated` — `private` is file-scoped and there is no way around
 /// it — and this suite's job is to notice the day somebody makes that assignment *possible*.
 ///
-/// It reads a member at four spaces, so **a member in the formatter's two-line spelling** — a
-/// modifier alone on a line, the declaration under it at eight — is in no population here,
-/// whether new or already there ([#605](https://github.com/blamechris/Aeolus/issues/605)).
-/// Only an acknowledged member (it goes missing) and the three that `mustStayPrivate` names,
-/// which `declaration(of:in:from:)` judges with the line above, are guarded in that spelling.
+/// It reads a member at four spaces, and **a member in the formatter's two-line spelling** — a
+/// modifier alone on a line at four, the declaration under it at eight — as well, new or already
+/// there ([#605](https://github.com/blamechris/Aeolus/issues/605)). The three that
+/// `mustStayPrivate` names are judged by `declaration(of:in:from:)` with the line above.
 /// An `extension`'s own modifier is on no member's line either: `HelperActorHeaderAccessTests`
 /// reads it ([#610](https://github.com/blamechris/Aeolus/issues/610)).
 /// `public extension HelperConnectionSession {` alone does not compile against an internal

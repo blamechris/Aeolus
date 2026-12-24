@@ -19,11 +19,10 @@ import Testing
 /// the introducer and the key. So `public` on a view, or `fileprivate` or an attribute on a
 /// store, is a different string and red, where a bare key matched all of them.
 ///
-/// A member is read at four spaces once the type's own indent is dropped, so **a member in the
+/// A member is read at four spaces once the type's own indent is dropped, and **a member in the
 /// formatter's two-line spelling** — a modifier alone on a line, the declaration under it at
-/// twelve in the source, eight once the indent is dropped — is in no population here, whether
-/// new or already there ([#605](https://github.com/blamechris/Aeolus/issues/605)). A store or a
-/// view written so goes missing from its list and is red; a new member is seen by nothing here.
+/// twelve in the source, eight once the indent is dropped — is read as well, new or already
+/// there ([#605](https://github.com/blamechris/Aeolus/issues/605)).
 /// An `extension`'s own modifier is on no member's line: `HelperActorHeaderAccessTests` reads it
 /// ([#610](https://github.com/blamechris/Aeolus/issues/610)).
 /// `public extension ReclamationWatchdog {` alone does not compile against an internal actor,

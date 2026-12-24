@@ -64,11 +64,10 @@ import Testing
 /// is a route to clearing or replaying it.
 ///
 /// - **A member in the formatter's two-line spelling** (a modifier alone on a line, the
-///   declaration under it at twelve spaces in the source, eight once the level is removed) is in
-///   no population, whether new or already there. An acknowledged member written so goes missing
-///   and is red: measured at full scope (`public` alone above `var commanded`, #612). A new one is
-///   seen by nothing here: measured at full scope (`public` alone above a new `var leak = 0`,
-///   #612). Closed by [#605](https://github.com/blamechris/Aeolus/issues/605).
+///   declaration under it at twelve spaces in the source, eight once the level is removed) is
+///   read as a member, new or already there, since
+///   [#605](https://github.com/blamechris/Aeolus/issues/605). Before it, an acknowledged member
+///   written so went missing and a new one was seen by nothing here (both measured in #612).
 /// - **An initialiser or a subscript** is in no population: the scan reads `let`, `var` and
 ///   `func`. Neither can assign `commanded`, and one that assigns `storedCommanded` is red on the
 ///   write-site count: measured at full scope for both (#612). No issue: past the storage, either

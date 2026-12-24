@@ -169,8 +169,8 @@ struct MemberAccessScanSpellingTests {
         )
     }
 
-    @Test("A two-line modifier declaration in the formatter's spelling is not a member here")
-    func theFormatterSpellingOfATwoLineDeclarationIsNotInThePopulation() {
+    @Test("A two-line modifier declaration in the formatter's spelling is a member here")
+    func theFormatterSpellingOfATwoLineDeclarationIsInThePopulation() {
         let fixture = """
             actor Probe {
                 nonisolated(unsafe)
@@ -182,15 +182,18 @@ struct MemberAccessScanSpellingTests {
             }
             """
 
+        let properties = MemberAccessScan.members(inSource: fixture, keyword: .property)
+        let methods = MemberAccessScan.members(inSource: fixture, keyword: .method)
+
         #expect(
-            MemberAccessScan.members(inSource: fixture, keyword: .property).isEmpty
-                && MemberAccessScan.members(inSource: fixture, keyword: .method).isEmpty,
+            properties.map(\.spelling) == ["nonisolated(unsafe) private(set) var counter"]
+                && methods.map(\.spelling) == ["public func widened()"],
             """
-            #605 inverts this. It is stated rather than implied, because it is a hole and `swift \
-            format lint --strict` is not the gate for it: the formatter writes the second line of \
-            a broken declaration at eight spaces, which `members(inSource:keyword:)` reads as a \
-            nested member and skips. A member written this way, new or an existing one widened \
-            in it, is in no population; an acknowledged one goes missing and its list fails.
+            #605: `swift format` writes the second line of a declaration broken after its \
+            modifier at eight spaces, and `swift format lint --strict` accepts it. The scan read \
+            that line as a nested member and skipped it, so a member written so was in no \
+            population, new or an existing one widened in it. Found \
+            \(properties.map(\.spelling)) and \(methods.map(\.spelling)).
             """
         )
     }

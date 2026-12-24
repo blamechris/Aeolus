@@ -27,13 +27,19 @@ import Foundation
 ///
 /// **What this does not reach:**
 ///
-/// - The declaration line itself is still recognised at exactly four spaces. The formatter's own
-///   spelling of a two-line declaration puts the second line at eight, so a member written that
-///   way, new or an existing one widened in it, is not in `members(in:keyword:)`'s population at
-///   all. What notices is an acknowledged entry going missing, or a member a suite judges with
-///   `declaration(of:in:from:)`; see `MemberAccessScan`'s account of the four-space indent.
+/// - A declaration line is at four spaces, or deeper beneath a modifier-only run whose first
+///   line is at four: `isMemberLine(at:in:)`. The formatter's own spelling of a two-line
+///   declaration is the second case, and it is read as a member
+///   ([#605](https://github.com/blamechris/Aeolus/issues/605)). A deeper line with no such run
+///   above it is nested and is not read.
 /// - A modifier line whose parentheses do not close on it, the first line of an attribute wrapped
-///   over several, ends the run, so a modifier above such an attribute is not joined.
+///   over several, ends the run, so a modifier above such an attribute is not joined. That costs
+///   nothing: a modifier written above an attribute does not compile ("expected declaration"),
+///   so `aWrappedAttributeEndsTheRun` pins a shape no source can contain.
+/// - Raw strings (`#"…"#`) are not tracked on a modifier line or on a declaration line. A
+///   property wrapper or macro argument can be one, and `@Tagged(#"a\"#) public var leaked = 0`
+///   is dropped where the one-line scan before #604 read it; `@available` rejects them, and
+///   `Sources` has no attribute with a string argument at member indent.
 extension MemberAccessScan {
 
     /// Consumes the modifier run from the head of `tokens` — attributes, ignorable modifiers,
@@ -80,8 +86,14 @@ extension MemberAccessScan {
 
     /// `line` up to a `//` that is not inside a string literal.
     ///
-    /// A quote opens or closes a string unless a backslash escapes it. Raw-string delimiters
-    /// (`#"…"#`) are not tracked: a modifier line has no reason to carry one.
+    /// A quote opens or closes a string unless a backslash escapes it, which is what the
+    /// backslash branch below is for: `"a \" // b"` is one string, and a cut inside it would drop a
+    /// modifier that follows. Raw-string delimiters (`#"…"#`) are not tracked: a modifier line
+    /// has no reason to carry one, since `@available` rejects a raw string. The same limit holds
+    /// on a declaration line, where `dropAttribute` and `parenthesisDepth` also run: a property
+    /// wrapper or macro argument can be a raw string, and `@Tagged(#"a\"#) public var leaked =
+    /// 0` is misread there. No attribute in `Sources` carries a string argument at member
+    /// indent.
     static func strippingTrailingComment(from line: Substring) -> Substring {
         var inString = false
         var index = line.startIndex
@@ -110,13 +122,16 @@ extension MemberAccessScan {
         return parenthesisDepth(of: text, inString: &inString) == 0 && !inString
     }
 
-    /// The modifier tokens on the lines directly above `lines[index]`, in source order.
+    /// The modifier-only lines directly above `lines[index]`, in source order, each with its indent
+    /// and its tokens.
     ///
     /// Walks up from the declaration while each line is blank, a whole-line comment, or
     /// modifier-only, and stops at the first line that is anything else. Blank lines and comments
     /// contribute nothing.
-    static func precedingModifiers(above index: Int, in lines: [Substring]) -> [Substring] {
-        var runs: [[Substring]] = []
+    static func precedingModifierLines(
+        above index: Int, in lines: [Substring]
+    ) -> [(indent: Int, tokens: [Substring])] {
+        var runs: [(indent: Int, tokens: [Substring])] = []
         var cursor = index
 
         while cursor > 0 {
@@ -124,9 +139,35 @@ extension MemberAccessScan {
             let trimmed = lines[cursor].trimmingCharacters(in: .whitespaces)
             if trimmed.isEmpty || trimmed.hasPrefix("//") { continue }
             guard let tokens = modifierOnlyTokens(of: lines[cursor]) else { break }
-            runs.append(tokens)
+            runs.append((indent: indent(of: lines[cursor]), tokens: tokens))
         }
-        return runs.reversed().flatMap { $0 }
+        return runs.reversed()
+    }
+
+    /// The modifier tokens on the lines directly above `lines[index]`, in source order.
+    static func precedingModifiers(above index: Int, in lines: [Substring]) -> [Substring] {
+        precedingModifierLines(above: index, in: lines).flatMap(\.tokens)
+    }
+
+    /// The number of leading spaces on `line`.
+    static func indent(of line: Substring) -> Int {
+        line.prefix { $0 == " " }.count
+    }
+
+    /// Whether `lines[index]` is written at a type's own member indent, in either spelling.
+    ///
+    /// The one-line spelling is four spaces. The formatter's two-line spelling is a modifier run
+    /// whose first line is at four spaces and whose declaration is indented further, eight in
+    /// the formatter's own output ([#605](https://github.com/blamechris/Aeolus/issues/605)). What
+    /// decides is where the **run starts**, not where the declaration is: a declaration at any
+    /// indent beneath a run that starts at member indent is that run's member, and a run that
+    /// starts deeper is a nested type's. A deeper line with no modifier-only line above it is
+    /// nested, as it always was.
+    static func isMemberLine(at index: Int, in lines: [Substring]) -> Bool {
+        let own = indent(of: lines[index])
+        if own == 4 { return true }
+        guard own > 4 else { return false }
+        return precedingModifierLines(above: index, in: lines).first?.indent == 4
     }
 
     /// The spelling of every member of the requested kind that is not `private`, across `files`.
@@ -210,7 +251,10 @@ extension MemberAccessScan {
     }
 
     /// The parentheses in `text` opened less closed, outside string literals. `inString` carries a
-    /// literal that `text` leaves open into the text that follows it.
+    /// literal that `text` leaves open into the text that follows it. A backslash escapes the
+    /// character after it inside a string, so `"a \" ("` stays open past the `\"`. Raw strings
+    /// are not tracked, here or in `strippingTrailingComment(from:)`, which says where that
+    /// matters.
     private static func parenthesisDepth(of text: Substring, inString: inout Bool) -> Int {
         var depth = 0
         var escaped = false

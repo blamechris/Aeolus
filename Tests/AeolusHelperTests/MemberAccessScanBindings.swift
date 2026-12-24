@@ -26,28 +26,23 @@ extension MemberAccessScan {
     /// and `<` opens a generic clause only straight after a name. The declaration ends at the
     /// first newline at depth zero.
     static func multipleBindings(inSource code: String) -> [String] {
-        var found: [String] = []
-        var lineStart = code.startIndex
-
-        while true {
-            let lineEnd = code[lineStart...].firstIndex(of: "\n") ?? code.endIndex
-            let line = code[lineStart..<lineEnd]
-            if let pattern = bindingStart(in: line), bindsMoreThanOneName(in: code, from: pattern) {
-                found.append(line.trimmingCharacters(in: .whitespaces))
-            }
-            guard lineEnd < code.endIndex else { break }
-            lineStart = code.index(after: lineEnd)
+        let lines = code.split(separator: "\n", omittingEmptySubsequences: false)
+        return lines.indices.compactMap { index in
+            let line = lines[index]
+            guard isMemberLine(at: index, in: lines), let pattern = bindingStart(in: line),
+                bindsMoreThanOneName(in: code, from: pattern)
+            else { return nil }
+            return line.trimmingCharacters(in: .whitespaces)
         }
-        return found
     }
 
     // MARK: - Parsing
 
-    /// Where the pattern after `let` or `var` begins on a member-indent line, past the same
-    /// modifier run `member(in:keyword:)` walks — or `nil` when the line declares no property.
+    /// Where the pattern after `let` or `var` begins on a line `isMemberLine(at:in:)` has accepted,
+    /// past the same modifier run `member(in:keyword:)` walks — or `nil` when the line declares
+    /// no property.
     private static func bindingStart(in line: Substring) -> String.Index? {
-        guard line.hasPrefix("    "), !line.hasPrefix("     ") else { return nil }
-        var index = line.index(line.startIndex, offsetBy: 4)
+        var index = line.firstIndex { $0 != " " } ?? line.endIndex
         var attributeDepth = 0
 
         while index < line.endIndex {

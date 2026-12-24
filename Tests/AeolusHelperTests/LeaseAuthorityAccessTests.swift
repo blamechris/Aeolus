@@ -64,11 +64,10 @@ import Testing
 /// the introducer and the key, so `public` or `package` on an acknowledged member, or any other
 /// modifier added to it, is red like a new one. Bare keys matched a respelling.
 ///
-/// A member is read at four spaces, so **a member in the formatter's two-line spelling** — a
-/// modifier alone on a line, the declaration under it at eight — is in no population here,
-/// whether new or already there ([#605](https://github.com/blamechris/Aeolus/issues/605)).
-/// Only an acknowledged member (it goes missing) and the ones `mustStayPrivate` names, which
-/// `declaration(of:in:from:)` judges with the line above, are guarded in that spelling. An
+/// A member is read at four spaces, and **a member in the formatter's two-line spelling** — a
+/// modifier alone on a line at four, the declaration under it at eight — as well, new or already
+/// there ([#605](https://github.com/blamechris/Aeolus/issues/605)). The ones `mustStayPrivate`
+/// names are judged by `declaration(of:in:from:)` with the line above. An
 /// `extension`'s own modifier is `HelperActorHeaderAccessTests`' (#610); `public extension
 /// LeaseAuthority {` alone does not compile against an internal actor.
 @Suite("The lease core's registry stays private to LeaseAuthority.swift")
