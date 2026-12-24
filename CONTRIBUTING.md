@@ -249,7 +249,12 @@ See [docs/SAFETY.md](docs/SAFETY.md).
 
 ## Code style
 
-`swift-format` and SwiftLint are enforced in CI. Swift 6 with strict concurrency is on
+`swift-format` and SwiftLint are enforced in CI. CI pins SwiftLint 0.65.1; install the same
+version locally (`brew install swiftlint` installs the latest, so check `swiftlint version`, or
+take `portable_swiftlint.zip` from the
+[0.65.1 release](https://github.com/realm/SwiftLint/releases/tag/0.65.1)), so a local run agrees
+with CI. A version bump is its own PR: it changes the pin in `.github/workflows/ci.yml` and
+re-reads the release's changed rule defaults. Swift 6 with strict concurrency is on
 everywhere and is not to be worked around with `@unchecked Sendable` — in the helper, a
 data race is a hardware-safety problem rather than a crash report.
 

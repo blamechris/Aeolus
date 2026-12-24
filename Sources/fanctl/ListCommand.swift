@@ -65,8 +65,8 @@ enum ListCommand {
         let enumeration: SMCFanEnumeration
         do {
             enumeration = try await SMCFanEnumeration.enumerate(provider: provider)
-        } catch let error as SMCFanEnumerationError {
-            throw FanctlError(error)
+        } catch {
+            throw FanctlError(enumerationFailure: error)
         }
 
         let fans = enumeration.fans.map { fan in
