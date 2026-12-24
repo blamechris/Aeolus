@@ -155,10 +155,12 @@ enum StallTolerantWait {
     ///
     /// **Why 30 s.** Over twice the longest wait that was missed, and no longer than the 30 s the
     /// harness gives a lost reply (`ClockBackstop.defaultBudget`). It is not "before" the
-    /// backstop: that 30 s starts when the harness is built and a wait starts later, so a
-    /// delivery that never happens is reported **after** the backstop has fired and run the
-    /// harness's deadlines out, by as long as the harness had lived when the wait began. What the
-    /// bound keeps is that this lag does not grow with the budget. Under the 50 s ``ceiling`` and
+    /// backstop at exactly 30 s: that 30 s starts when the harness is built and a wait starts
+    /// later, so a 30 s wait for a delivery that never happens is reported **after** the backstop
+    /// has fired and run the harness's deadlines out, by as long as the harness had lived when
+    /// the wait began. A shorter budget ends sooner, and the default 5 s one ends well before the
+    /// backstop. What the bound keeps is that the lag past the backstop does not grow with the
+    /// budget. Under the 50 s ``ceiling`` and
     /// the 60 s of the shortest `.timeLimit`. The relations are held by
     /// `StallTolerantWaitTests.aDeliveryWaitFitsInsideTheBackstopAndTheTimeLimit`.
     static let deliveryBudget: Duration = .seconds(30)
