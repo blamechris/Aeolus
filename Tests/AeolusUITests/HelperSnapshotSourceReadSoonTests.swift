@@ -177,7 +177,7 @@ struct HelperSnapshotSourceReadSoonTests {
         try await pacing.waitForSleeps(1)
         interval.seconds = 30
         source.refreshIntervalDidChange()
-        try #require(await Support.eventually { await settling.parkedCount == 1 })
+        try #require(await Support.eventuallyAfterStalls { await settling.parkedCount == 1 })
 
         source.readSoon()
         try #require(await Support.requestsReach(2, on: helper))

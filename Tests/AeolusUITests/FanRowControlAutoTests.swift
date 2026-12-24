@@ -65,7 +65,7 @@ extension FanRowControlRootTests {
             await Support.settle { heldOverFan1(scene.root.leaseState.current.state) },
             "the root published fan 1 held alone: \(scene.root.leaseState.current.state)")
         try #require(
-            await Support.eventually { await scene.lease.entries.applies.count == 2 },
+            await Support.eventuallyAfterStalls { await scene.lease.entries.applies.count == 2 },
             "fan 1's apply was sent")
         let entries = await scene.lease.entries
         #expect(entries.releases == [held.lease.id])

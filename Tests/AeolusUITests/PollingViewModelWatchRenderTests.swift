@@ -198,7 +198,7 @@ struct PollingViewModelWatchRenderTests {
         let (viewModel, read, watch) = (fixture.viewModel, fixture.read, fixture.watch)
 
         viewModel.start()
-        try #require(await Support.eventually { await provider.readsStarted >= 1 })
+        try #require(await Support.eventuallyAfterStalls { await provider.readsStarted >= 1 })
 
         try await helper.waitForRequests(1)
         try await Support.report(.handshaken, to: source, from: helper)

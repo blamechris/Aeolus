@@ -47,7 +47,7 @@ struct QuitOffTheMainActorTests {
 
         #expect(sent, "the release waited for the main actor")
         try #require(
-            await SnapshotTestSupport.eventually { scene.runLoop.performed == 1 },
+            await SnapshotTestSupport.eventuallyAfterStalls { scene.runLoop.performed == 1 },
             "the reply was handed to the main run loop")
         // Read before the test delivers anything, so it is the quit's own order that is looked at
         // and not the order the test chose for the delivery. It is a sample taken after the
@@ -186,7 +186,7 @@ struct QuitOffTheMainActorTests {
         // This test's job suspends here, so it holds nothing: the quit is free to take the main
         // actor if it was written to.
         try #require(
-            await SnapshotTestSupport.eventually { runLoop.fromMainThread.count == 1 },
+            await SnapshotTestSupport.eventuallyAfterStalls { runLoop.fromMainThread.count == 1 },
             "the reply was handed to the run loop")
 
         #expect(runLoop.fromMainThread == [false], "the hand-over came from the main thread")

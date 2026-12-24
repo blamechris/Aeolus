@@ -92,7 +92,9 @@ extension AllFansControlRootTests {
         await scene.lease.helper.script(.release, .parked)
         actions.chooseAutomatic()
         try #require(
-            await Support.eventually { await scene.lease.entries.releases == [held.lease.id] })
+            await Support.eventuallyAfterStalls {
+                await scene.lease.entries.releases == [held.lease.id]
+            })
         try await Self.published(on: scene) { $0 == .releasing }
 
         // The window still shows a snapshot with no lease listed: the control is enabled.
@@ -106,7 +108,7 @@ extension AllFansControlRootTests {
 
         await scene.lease.helper.answerParked(.release)
         try #require(
-            await Support.eventually { await scene.lease.driver.state.isReleased },
+            await Support.eventuallyAfterStalls { await scene.lease.driver.state.isReleased },
             "the release was answered")
         let reacquired = await Support.eventually(turns: 2_000) {
             await scene.lease.entries.acquires.count > 1
@@ -129,7 +131,9 @@ extension AllFansControlRootTests {
         await scene.lease.helper.script(.release, .parked)
         actions.chooseAutomatic()
         try #require(
-            await Support.eventually { await scene.lease.entries.releases == [held.lease.id] })
+            await Support.eventuallyAfterStalls {
+                await scene.lease.entries.releases == [held.lease.id]
+            })
         try await Self.published(on: scene) { $0 == .releasing }
 
         try await scene.click { actions.choose(.seventyFive, on: window.polling) }
@@ -137,7 +141,7 @@ extension AllFansControlRootTests {
         await scene.lease.helper.answerParked(.release)
 
         try #require(
-            await Support.eventually { await scene.lease.entries.acquires.count == 2 })
+            await Support.eventuallyAfterStalls { await scene.lease.entries.acquires.count == 2 })
         await window.close()
         await scene.finish()
     }

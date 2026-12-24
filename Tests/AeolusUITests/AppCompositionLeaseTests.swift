@@ -74,7 +74,7 @@ struct AppCompositionLeaseTests {
 
         await scene.lease.helper.answerParked(.release)
         try #require(
-            await SnapshotTestSupport.eventually { scene.runLoop.performed == 1 },
+            await SnapshotTestSupport.eventuallyAfterStalls { scene.runLoop.performed == 1 },
             "the reply was handed to the main run loop")
         // Before the test delivers anything, but after the poll above: a sample, not a pin (see
         // the doc comment). Delivery is the test's choice (`runParked()`), so a read after it
@@ -132,7 +132,7 @@ struct AppCompositionLeaseTests {
         scene.post(NSWorkspace.willPowerOffNotification)
 
         try #require(
-            await SnapshotTestSupport.eventually {
+            await SnapshotTestSupport.eventuallyAfterStalls {
                 await scene.lease.entries.releases == [held.lease.id]
             })
         #expect(await scene.lease.helper.heldLeases.isEmpty)
@@ -149,7 +149,7 @@ struct AppCompositionLeaseTests {
         scene.post(NSWorkspace.sessionDidResignActiveNotification)
 
         try #require(
-            await SnapshotTestSupport.eventually {
+            await SnapshotTestSupport.eventuallyAfterStalls {
                 await scene.lease.entries.releases == [held.lease.id]
             })
         #expect(await scene.lease.helper.heldLeases.isEmpty)
@@ -172,7 +172,9 @@ struct AppCompositionLeaseTests {
 
         // The ledger keeps every state, so a driver that moved on from `lost` still shows it.
         try #require(
-            await SnapshotTestSupport.eventually { await scene.lease.entries.lost != nil },
+            await SnapshotTestSupport.eventuallyAfterStalls {
+                await scene.lease.entries.lost != nil
+            },
             "the wake renewed at once")
         let reacquired = await SnapshotTestSupport.eventually(turns: 2_000) {
             await scene.lease.entries.acquires.count > 1
@@ -198,17 +200,21 @@ struct AppCompositionLeaseTests {
         await scene.lease.helper.script(.renew, .parkedThroughCancellation, .parked)
         scene.lease.clock.advance(to: scene.lease.at(.seconds(10)))
         try #require(
-            await SnapshotTestSupport.eventually { await scene.lease.entries.renewals.count == 1 })
+            await SnapshotTestSupport.eventuallyAfterStalls {
+                await scene.lease.entries.renewals.count == 1
+            })
 
         // The wake replaces the beat, whose renewal is deaf to its cancellation, so the wake waits.
         scene.post(NSWorkspace.didWakeNotification)
         try #require(
-            await SnapshotTestSupport.eventually { await scene.lease.entries.renewals.count == 2 },
+            await SnapshotTestSupport.eventuallyAfterStalls {
+                await scene.lease.entries.renewals.count == 2
+            },
             "the wake renewed")
 
         scene.post(NSWorkspace.willPowerOffNotification)
         try #require(
-            await SnapshotTestSupport.eventually {
+            await SnapshotTestSupport.eventuallyAfterStalls {
                 await scene.lease.entries.releases == [held.lease.id]
             })
         await scene.finish()
@@ -237,7 +243,7 @@ struct AppCompositionLeaseTests {
 
         scene.root.windowDisappeared(.main, id: second)
         try #require(
-            await SnapshotTestSupport.eventually {
+            await SnapshotTestSupport.eventuallyAfterStalls {
                 await scene.lease.entries.releases == [held.lease.id]
             })
         await scene.finish()
@@ -280,7 +286,7 @@ struct AppCompositionLeaseTests {
         scene.root.windowDisappeared(.main, id: main)
 
         try #require(
-            await SnapshotTestSupport.eventually {
+            await SnapshotTestSupport.eventuallyAfterStalls {
                 await scene.lease.entries.releases == [held.lease.id]
             })
         await scene.finish()
@@ -303,7 +309,10 @@ struct AppCompositionLeaseTests {
 
         await scene.reader.reply(with: SnapshotTestSupport.snapshot(activeLease: nil))
 
-        try #require(await SnapshotTestSupport.eventually { await scene.lease.driver.state.isLost })
+        try #require(
+            await SnapshotTestSupport.eventuallyAfterStalls {
+                await scene.lease.driver.state.isLost
+            })
         scene.root.snapshots.stop()
         await scene.finish()
     }
