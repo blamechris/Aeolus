@@ -23,10 +23,9 @@ import SMCCore
 ///   its last answer in this episode has outlived its bound: every claim is unknown as above,
 ///   and **nothing** is read; `phase` is `.waitingForHelper`.
 ///
-/// The last two withdraw every claim **before** anything else, so a tick whose direct read then
-/// fails still leaves no claim on screen from a snapshot that may no longer be rendered.
-/// Observations from that snapshot (an RPM, a temperature) may stay up with the failure noted;
-/// the claims beside them may not.
+/// The last two withdraw every claim **before** anything else, so a failed direct read leaves
+/// no claim on screen from a snapshot that may no longer be rendered.
+/// Observations from that snapshot may stay up with the failure noted; the claims may not.
 ///
 /// ## The screen follows the source within a second, whatever the refresh interval
 ///
@@ -51,9 +50,8 @@ import SMCCore
 /// rendered after it began (#485 S1; see `directRead`).
 ///
 /// It does not run in a build with no helper, where the source can never license anything. A
-/// separate loop rather than a shorter tick, because the tick's cadence is the user's and costs
-/// SMC reads on the direct path, and the watch's costs nothing. A source that published every
-/// change would need a timer for expiry anyway, which is this loop by another name.
+/// separate loop rather than a shorter tick: the tick's cadence is the user's and costs SMC
+/// reads on the direct path, and the watch's costs nothing.
 ///
 /// ## Refresh design
 ///
@@ -115,9 +113,7 @@ public final class PollingViewModel: ObservableObject {
 
     /// Where the control facts on screen came from, for the whole machine.
     @Published public private(set) var controlSource: ControlSource = .notTracked(.nothingReadYet)
-
-    /// Where the `fans`/`sensors` on screen were read from. See `ReadingSource`.
-    @Published private(set) var readingSource: ReadingSource = .none
+    @Published private(set) var readingSource: ReadingSource = .none  // of `fans`/`sensors`
 
     /// Moves as the last step of every change a consumer must see whole: each `phase`
     /// assignment, and each withdrawal the authority watch makes, which changes no phase. A

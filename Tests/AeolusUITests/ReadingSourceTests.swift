@@ -86,7 +86,21 @@ struct ReadingSourceTests {
         await Support.tearDown(source, helper)
     }
 
-    @Test("The dropdown mirrors the source of the readings it shows")
+    @Test("The dropdown mirrors a helper snapshot's source")
+    func menuBarMirrorsTheHelperSource() async throws {
+        let helper = FakeSnapshotHelper()
+        let source = try await Support.freshSource(helper, answering: Support.snapshot())
+        let polling = PollingViewModel(
+            provider: Support.directProvider(), clock: FakePollingClock(), snapshots: source)
+        let menuBar = MenuBarViewModel(polling: polling)
+
+        await Support.tickEnds(polling)
+
+        #expect(menuBar.readingSource == .helperSnapshot)
+        await Support.tearDown(source, helper)
+    }
+
+    @Test("The dropdown mirrors a direct read's source")
     func menuBarMirrorsTheSource() async {
         let polling = PollingViewModel(
             provider: Support.directProvider(), clock: FakePollingClock(),
@@ -105,7 +119,7 @@ struct ReadingSourceTests {
         let none = ReadingSourceDisplay.text(for: .none)
 
         #expect(helper == "Readings as the helper reports them.")
-        #expect(direct == "Readings read directly by Aeolus.")
+        #expect(direct == "Readings taken directly by Aeolus.")
         #expect(none == "Nothing has been read yet.")
         #expect(Set([helper, direct, none]).count == 3)
     }

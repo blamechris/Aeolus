@@ -12,7 +12,7 @@ enum ReadingSourceDisplay {
         case .helperSnapshot:
             return "Readings as the helper reports them."
         case .directRead:
-            return "Readings read directly by Aeolus."
+            return "Readings taken directly by Aeolus."
         }
     }
 }
