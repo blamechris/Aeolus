@@ -487,9 +487,15 @@ snapshot ranks it beside foreign control, a mode that will not read, a handback 
 ## 3. Thermal emergency override
 
 The helper samples critical sensors every cycle. Above a compiled-in ceiling — 95 °C CPU,
-90 °C storage by default — it forces **every fan currently under manual control** to maximum,
+90 °C storage by default — it forces **every fan Aeolus took off automatic control** to maximum,
 hands each back to automatic, revokes **every live lease** — not only the ones covering a fan it
-bridged — and reports, on the snapshot and in the log.
+bridged — and reports, on the snapshot and in the log. **A fan another program holds in manual is
+not driven**: it is not in § 3's registry (see "Which fans it holds" below), and writing to another
+program's fan during an emergency is deliberately not done
+([ADR 0011](ADR/0011-reconciliation-and-foreign-manual-control.md)).
+**This opening said "every fan currently under manual control", which is the broader set and
+over-claimed** (#484, 2026-12-24); it is corrected in place rather than quietly rewritten, because
+a fan's being in manual says nothing about who put it there.
 **Not a user notification**: a root daemon cannot post one, and this sentence said it did
 until the mechanism was built. See "what the user is actually told" below.
 
@@ -2297,6 +2303,13 @@ and a root daemon were not assumed to see the same count, and the measurement is
 six maintenance sleeps delivered nothing to either process.
 `SystemPowerLimits.acknowledgementBudget` is therefore spent **once per lid close, not once per
 sleep cycle**, and the single observed acknowledgement took 62 µs.
+
+**Still `untested`, on every platform but `Mac16,5`: whether a maintenance wake can deliver
+`kIOMessageSystemHasPoweredOn` with no paired `kIOMessageSystemWillSleep`.** The silence of the six
+maintenance sleeps above is one machine's. Intel and M1/M2 ship `untested`. If a family does deliver
+it unpaired, the `.fault` line for a declined seal would fire once per maintenance wake overnight —
+log noise, since the seal compares generations and cannot latch — and ADR 0007's 2026-12-24
+amendment (#278) is where the full-wake predicate's availability is argued.
 
 Two things this row's previous text left as assumptions are now settled. Running the built helper
 under `sudo` with no install and no signing identity **does** work — it bound
