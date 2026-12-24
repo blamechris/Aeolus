@@ -192,7 +192,7 @@ jobs:
           # the reason the probe step in `monitor-app` gives.
           CANARY='Test "No two tasks hold a pool thread at once" passed'
           # Anchored to swift-testing's own line form, `✔ Test "<name>" passed after N seconds.`:
-          # a substring match also accepted this text inside an echoed command or a skip message.
+          # a substring match would also take the text from any other line that happens to carry it.
           if ! grep -qE -- "^✔ ${CANARY}"' after ' "${LOG}"; then
               echo "error: the pool-of-one canary did not run and pass, so nothing shows this run was on a pool of one."
               echo "It is skipped unless AEOLUS_EXPECT_POOL_OF_ONE=1 reaches the test run, and swift test exits 0"

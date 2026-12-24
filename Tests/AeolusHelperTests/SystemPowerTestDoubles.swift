@@ -258,8 +258,9 @@ actor WedgedRestorePlane: AdmissionBlindPlane {
 /// The budget test takes 27.4 to 46.2 s of wall time in a CI debug run, almost all of it waiting
 /// for a pool thread behind the start-of-run backlog (six runs read: 29.6 s in 40946892305, 38.7 s
 /// in 40942348614, 40.7 s in 40952697856, 27.4 s in 40957180035, 38.6 s in 40969687518, 46.2 s in
-/// 40975725614; 15.0 s in the release step of 40942348614). The range is what was observed, so a
-/// slower run is possible; the ceiling is above every figure observed. A ceiling inside that would fail correct code on a slow run.
+/// 40975725614; 15.0 s in the release step of 40942348614). The range is what was observed, so
+/// a slower run is possible; the ceiling is above every figure observed. A ceiling inside that
+/// range would fail correct code on a slow run.
 /// So the ceiling is not what ends a red test; it is what ends the process when nothing else can:
 ///
 /// - **A pool with a free thread** (a mutant that drops the budget, say): the time limit ends the
