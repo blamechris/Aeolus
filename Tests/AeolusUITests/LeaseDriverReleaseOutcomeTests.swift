@@ -80,7 +80,9 @@ struct LeaseDriverReleaseOutcomeTests {
         await scene.driver.take(try LeaseScene.target([0: 3000, 1: 3000]))
 
         try #require(
-            await SnapshotTestSupport.eventually { await scene.entries.acquires.count == 2 },
+            await SnapshotTestSupport.eventuallyAfterStalls {
+                await scene.entries.acquires.count == 2
+            },
             "the queued take was acquired")
         #expect(await scene.entries.acquires.map(\.fanIndices) == [[0], [0, 1]])
         #expect(await scene.entries.lost == nil, "the queued take, not a loss")

@@ -207,7 +207,10 @@ struct AllFansControlViewTests {
         )
         control.perform(seventyFive.action)
 
-        try #require(await Support.eventually { await !scene.lease.entries.applies.isEmpty })
+        try #require(
+            await Support.eventuallyAfterStalls {
+                await !scene.lease.entries.applies.isEmpty
+            })
         #expect(
             await scene.lease.entries.applies == [try Fans.settings(.seventyFive, fans: [0, 1])])
         await window.close()
@@ -237,7 +240,9 @@ struct AllFansControlViewTests {
         control.perform(.automatic)
 
         try #require(
-            await Support.eventually { await scene.lease.entries.releases == [held.lease.id] },
+            await Support.eventuallyAfterStalls {
+                await scene.lease.entries.releases == [held.lease.id]
+            },
             "the body's Auto released the lease")
         await window.close()
         await scene.finish()

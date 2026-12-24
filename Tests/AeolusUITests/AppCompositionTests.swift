@@ -234,7 +234,7 @@ struct AppCompositionTests {
 
         #expect(delegate.applicationShouldTerminate(replyingTo: sender) == .terminateLater)
         try #require(
-            await SnapshotTestSupport.eventually { scene.runLoop.performed == 1 },
+            await SnapshotTestSupport.eventuallyAfterStalls { scene.runLoop.performed == 1 },
             "the reply was handed to the main run loop")
         // Read before the test delivers anything, so the test's delivery does not decide it. It
         // follows the poll above, so it is a sample.

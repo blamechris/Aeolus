@@ -111,4 +111,20 @@ extension FanctlError {
             self = .implausibleFanCount(Formatting.exactNumber(declared))
         }
     }
+
+    /// Reclassifies whatever `SMCFanEnumeration.enumerate(provider:)` threw. That method
+    /// is declared with untyped `throws`, so the compiler cannot promise it only throws
+    /// `SMCFanEnumerationError`; this is the single place a call site's catch-all lands, so
+    /// an unexpected error still reaches the user as a `FanctlError` (see this file's
+    /// header) rather than escaping raw. An `SMCFanEnumerationError` keeps its case-for-case
+    /// mapping above; anything else becomes `.connectionFailed`, worded as the other
+    /// whole-request provider failures are (`SensorsCommand.fetch`).
+    init(enumerationFailure error: any Error) {
+        if let enumerationError = error as? SMCFanEnumerationError {
+            self.init(enumerationError)
+        } else {
+            self = .connectionFailed(
+                context: "enumerate fans", reason: SMCError.readableDescription(of: error))
+        }
+    }
 }

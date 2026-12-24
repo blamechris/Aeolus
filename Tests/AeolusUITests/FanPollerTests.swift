@@ -1,3 +1,4 @@
+import SMCCore
 import Testing
 
 @testable import AeolusUI
@@ -204,5 +205,21 @@ struct FanPollerTests {
 
         #expect(first.first?.actual.value == 1200)
         #expect(second.first?.actual.value == 3400)
+    }
+
+    // `SMCFanEnumeration.enumerate(provider:)` has untyped `throws` and wraps every provider
+    // failure itself, so no fake provider can make it throw anything else (#186). The
+    // classification `FanPoller.poll`'s catch-all delegates to is pinned directly instead.
+    @Test("A non-enumeration error from enumerate is wrapped as PollingError.readFailed")
+    func unexpectedEnumerationErrorIsWrapped() {
+        let error = PollingError(enumerationFailure: FakeProviderError(description: "boom"))
+        #expect(error == .readFailed(context: "enumerate fans", reason: "boom"))
+    }
+
+    @Test("An SMCFanEnumerationError keeps its case-for-case mapping through the catch-all")
+    func enumerationErrorKeepsItsMapping() {
+        #expect(PollingError(enumerationFailure: SMCFanEnumerationError.noSMC) == .noSMC)
+        let implausible = SMCFanEnumerationError.implausibleFanCount(declared: 7)
+        #expect(PollingError(enumerationFailure: implausible) == .implausibleFanCount(7))
     }
 }
