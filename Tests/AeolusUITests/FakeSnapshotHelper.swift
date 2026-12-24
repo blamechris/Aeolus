@@ -177,11 +177,13 @@ enum SnapshotTestSupport {
         return condition()
     }
 
-    /// A bounded wait on something an actor holds: yields until `condition` holds, for at most
-    /// `turns` turns, and says whether it did. For a step a mutation can stop from happening,
-    /// so the mutation is a red at the next line and not a minute's wait.
+    /// A bounded wait on something an actor holds, saying whether `condition` held. With no
+    /// `turns` it is stall-tolerant (#636): see `eventuallyAfterStalls`. With `turns` it is that
+    /// many bare yields, for a check that something has *not* happened yet, which a stall can
+    /// only make vacuous, never red.
     @MainActor
-    static func eventually(turns: Int = 10_000, _ condition: () async -> Bool) async -> Bool {
+    static func eventually(turns: Int? = nil, _ condition: () async -> Bool) async -> Bool {
+        guard let turns else { return await eventuallyAfterStalls(condition) }
         for _ in 0..<turns {
             if await condition() { return true }
             await Task.yield()
