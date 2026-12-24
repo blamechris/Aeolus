@@ -49,4 +49,19 @@ extension PollingError {
             self = .implausibleFanCount(declared)
         }
     }
+
+    /// Reclassifies whatever `SMCFanEnumeration.enumerate(provider:)` threw. That method
+    /// is declared with untyped `throws`, so the compiler cannot promise it only throws
+    /// `SMCFanEnumerationError`; this is the single place `FanPoller`'s catch-all lands,
+    /// so an unexpected error still reaches `PollingViewModel` as a `PollingError`. An
+    /// `SMCFanEnumerationError` keeps its case-for-case mapping above; anything else
+    /// becomes `.readFailed`, worded as `SensorPoller.discover` words its own.
+    init(enumerationFailure error: any Error) {
+        if let enumerationError = error as? SMCFanEnumerationError {
+            self.init(enumerationError)
+        } else {
+            self = .readFailed(
+                context: "enumerate fans", reason: SMCError.readableDescription(of: error))
+        }
+    }
 }

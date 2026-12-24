@@ -30,8 +30,8 @@ enum FanPoller {
         let enumeration: SMCFanEnumeration
         do {
             enumeration = try await SMCFanEnumeration.enumerate(provider: provider)
-        } catch let error as SMCFanEnumerationError {
-            throw PollingError(error)
+        } catch {
+            throw PollingError(enumerationFailure: error)
         }
 
         return enumeration.fans.map { fan in

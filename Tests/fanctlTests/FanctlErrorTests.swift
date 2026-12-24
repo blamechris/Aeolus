@@ -1,3 +1,4 @@
+import SMCCore
 import Testing
 
 @testable import fanctl
@@ -57,5 +58,21 @@ struct FanctlErrorTests {
 
         let infinity = FanctlError.implausibleFanCount(Formatting.number(.infinity))
         #expect(infinity.errorDescription?.contains("Infinity") == true)
+    }
+
+    // `SMCFanEnumeration.enumerate(provider:)` has untyped `throws` and wraps every provider
+    // failure itself, so no fake provider can make it throw anything else (#186). The
+    // classification `ListCommand.fetch`'s catch-all delegates to is pinned directly instead.
+    @Test("A non-enumeration error from enumerate is wrapped as .connectionFailed, never raw")
+    func unexpectedEnumerationErrorIsWrapped() {
+        let error = FanctlError(enumerationFailure: FakeProviderError(description: "boom"))
+        #expect(error == .connectionFailed(context: "enumerate fans", reason: "boom"))
+    }
+
+    @Test("An SMCFanEnumerationError keeps its case-for-case mapping through the catch-all")
+    func enumerationErrorKeepsItsMapping() {
+        #expect(FanctlError(enumerationFailure: SMCFanEnumerationError.noSMC) == .noSMC)
+        let implausible = SMCFanEnumerationError.implausibleFanCount(declared: 9_000_000)
+        #expect(FanctlError(enumerationFailure: implausible) == .implausibleFanCount("9000000"))
     }
 }
