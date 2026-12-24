@@ -31,6 +31,13 @@ struct SensorListView: View {
                 status: PollingStatusDisplay.text(
                     phase: viewModel.phase, lastUpdated: viewModel.lastUpdated))
 
+            Text(ReadingSourceDisplay.text(for: viewModel.readingSource))
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal)
+                .padding(.bottom, 4)
+
             if filteredSensors.isEmpty {
                 emptyState
             } else {
