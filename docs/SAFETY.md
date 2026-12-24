@@ -2140,8 +2140,8 @@ no permit, and must never acquire one — with source tripwires holding it.
 a permit, because its command half writes the fan's maximum, and runs a `.fan(n)` restore in the
 same job, attempted whatever the command answered and reading nothing of the permit but the fan's
 index ([ADR 0012](ADR/0012-a-round-trip-that-does-not-return-ends-the-helper.md)'s 2026-10-18
-amendment). The keystone verbs are untouched by it, and § 3's revocation restores every fan through
-them afterwards. `ThermalEmergencyBridgeTests.theBridgeIsTheOneRestoreInsideAPermit` holds that it
+amendment). The keystone verbs are untouched by it, and § 3's revocation restores the fans in its registry
+through them afterwards. `ThermalEmergencyBridgeTests.theBridgeIsTheOneRestoreInsideAPermit` holds that it
 is the only such verb.
 
 *Tested by:* `SafetyPrecedenceTests` — the six levels in this order, that a constraint cannot be

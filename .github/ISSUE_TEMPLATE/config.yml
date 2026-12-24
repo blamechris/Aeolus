@@ -2,7 +2,7 @@ blank_issues_enabled: true
 contact_links:
   - name: My fans are stuck
     url: https://github.com/blamechris/Aeolus/blob/main/docs/RECOVERY.md
-    about: Start here. On the current build nothing in Aeolus can write to the fans, so `fanctl reset --all` and quitting Aeolus restore nothing; if your fans are wrong, the recovery document's steps 5, 7 and 8 are the ones that act.
+    about: Start here. On the current build nothing in Aeolus can write to the fans, so `fanctl reset --all` and quitting Aeolus restore nothing, though another fan-control app can hold a fan, so quit it first; if your fans are still wrong, the recovery document's steps 5, 7 and 8 are the ones that act.
   - name: Security vulnerability
     url: https://github.com/blamechris/Aeolus/security/advisories/new
     about: Aeolus ships a root daemon. Please report privately, not as a public issue.
