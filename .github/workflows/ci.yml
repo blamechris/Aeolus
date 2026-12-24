@@ -64,8 +64,14 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .build
-          key: spm-${{ runner.os }}-${{ hashFiles('Package.resolved') }}
-          restore-keys: spm-${{ runner.os }}-
+          # One key per job (#664): both jobs restored one shared entry, and when neither hit, one
+          # save won and the other logged "unable to reserve cache", so a job could rebuild its own
+          # configuration every run. The fallback still reaches the other job's entry, and the
+          # entry saved under the old shared key, for the dependency checkouts.
+          key: spm-${{ runner.os }}-debug-${{ hashFiles('Package.resolved') }}
+          restore-keys: |
+            spm-${{ runner.os }}-debug-
+            spm-${{ runner.os }}-
 
       # Libraries, CLI, helper, and every test. No Xcode project, no signing.
       - name: Build
@@ -97,8 +103,8 @@ jobs:
       # and the run wedges at 0% CPU instead of finishing; the step's time limit is what turns
       # that wedge into a failure rather than a hang.
       #
-      # That limit is 10 minutes, 4.8 times the slowest healthy run of the step, 124 s (103 to 124 s
-      # over runs 41185591861, 41186416078 twice and 41187988205). It has to fire before the job's
+      # That limit is 10 minutes, 4.8 times the slowest healthy run of the step on `main`, 124 s (103
+      # to 124 s over runs 41185591861, 41186416078 twice and 41187988205). It has to fire before the job's
       # own limit does: when the job's limit fires first the job is cancelled and the step's message
       # is lost. See `timeout-minutes` on the job for the margin.
       #
@@ -185,7 +191,9 @@ jobs:
           # which is what swift-testing prints. The log is a file, not a pipe into `grep -q`, for
           # the reason the probe step in `monitor-app` gives.
           CANARY='Test "No two tasks hold a pool thread at once" passed'
-          if ! grep -qF -- "${CANARY}" "${LOG}"; then
+          # Anchored to swift-testing's own line form, `✔ Test "<name>" passed after N seconds.`:
+          # a substring match also accepted this text inside an echoed command or a skip message.
+          if ! grep -qE -- "^✔ ${CANARY}"' after ' "${LOG}"; then
               echo "error: the pool-of-one canary did not run and pass, so nothing shows this run was on a pool of one."
               echo "It is skipped unless AEOLUS_EXPECT_POOL_OF_ONE=1 reaches the test run, and swift test exits 0"
               echo "for a skip. Check this step's env: block and the test's display name in"
@@ -197,11 +205,12 @@ jobs:
   test-release:
     name: Test (release)
     runs-on: macos-latest
-    # 30 minutes. The slowest passing run of this job is 655 s (run 41186425390, job 124494167019;
-    # the others took 394 to 615 s), so the limit is 2.75 times that, not 3 times. The old single
+    # 30 minutes. The slowest passing run of this job on `main` is 678 s (run 41230273365, job
+    # 124622846261, the merge head of #646; the others took 394 to 655 s), so the limit is 2.65
+    # times that, not 3 times. The old single
     # job's slowest run (41176350841, 1189 s of its 1200) projects to 796 s for this half, which is
     # 2.3 times under the limit. It is a ceiling for a hang, not a target: #594 asked for 30%
-    # headroom and this leaves 64% on the measured figure and 56% on the projected one.
+    # headroom and this leaves 62% on the measured figure and 56% on the projected one.
     timeout-minutes: 30
 
     steps:
@@ -216,8 +225,14 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .build
-          key: spm-${{ runner.os }}-${{ hashFiles('Package.resolved') }}
-          restore-keys: spm-${{ runner.os }}-
+          # One key per job (#664): both jobs restored one shared entry, and when neither hit, one
+          # save won and the other logged "unable to reserve cache", so a job could rebuild its own
+          # configuration every run. The fallback still reaches the other job's entry, and the
+          # entry saved under the old shared key, for the dependency checkouts.
+          key: spm-${{ runner.os }}-release-${{ hashFiles('Package.resolved') }}
+          restore-keys: |
+            spm-${{ runner.os }}-release-
+            spm-${{ runner.os }}-
 
       # Not redundant with `Test` in the Debug job. Some behaviour is selected by `#if DEBUG` and is
       # therefore invisible to a Debug-only test run — notably

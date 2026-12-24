@@ -43,7 +43,10 @@ a release that **needs** a pool thread, unless it is the only test that does and
   `.timeLimit`, so that a slow run never trips it: the time limit ends the test when the pool has
   a free thread, and the ceiling ends the process when it has none. A hold a `Thread` releases
   should fail safe sooner: nothing it waits for needs the pool, so it has no slow pool to
-  outlast, and the 30, 10, 5 and 3 s failsafes in the tables below are the better design.
+  outlast, and the 30, 10, 5 and 3 s failsafes in the tables below are the better design. Two holds in the
+  tables are longer on purpose and are not counter-examples: `WedgedRoundTrip` has a 120 s
+  failsafe, above any `.timeLimit`, so it ends the process only when no time limit could, and
+  `RoundBarrier` gives up after 20 s, the longest its two spinning `Thread`s wait for each other.
 - **Put the release in a `defer`** when it is synchronous, so a test that fails before its own
   release leaves nothing parked.
 - **Poll with `Task.sleep`**, never by waiting on a semaphore that a pool task signals.
@@ -144,8 +147,10 @@ after it, because `--skip` is an unanchored regular expression matched against t
 that way, this step once ran 43 tests that read no SMC fewer than it should (review of #646). To
 check that a change to the list removed what it should: `swift test list` counts every test, the
 listed suites' tests come off that, and one more for
-`theBudgetSurvivesARestoreThatBlocksItsThread`. On 2026-10-31 that was 3531 listed, 40 in these
-suites and 1, so the run's `Test run with` line read 3490 tests.
+`theBudgetSurvivesARestoreThatBlocksItsThread`. On 2026-10-31, on `main`'s tree, that was 3531
+listed, 40 in these suites and 1, so the run's `Test run with` line read 3490 tests. The counts
+are a tree's: another branch (`e4/bring-up` has more tests) counts its own, and the method is what
+transfers.
 
 `AEOLUS_EXPECT_POOL_OF_ONE=1` turns on `CooperativePoolWidthTests`, the step's positive control:
 it fails if the run is wider than one thread. A pool-of-one run is green whenever nothing wedges,
