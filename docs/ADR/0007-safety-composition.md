@@ -242,6 +242,36 @@ contact on wake. Its log line says the firmware *accepted* the write, not that t
 This amendment corrects a clause of a Proposed ADR rather than the decision it sits under.
 **Status stays Proposed.**
 
+#### Amendment, 2026-12-24 ([#278](https://github.com/blamechris/Aeolus/issues/278)) — the measured delivery count, and a rejection that rested on a falsified premise
+
+The 2026-09-06 amendment's assumption row said one lid close delivering N pairs was *unmeasured*, and
+its rejection of "clearing the refusal on the next full wake" said `kIOMessageSystemHasPoweredOn`
+*"is delivered identically for dark and full wakes, so the predicate cannot be written"*. Both were
+written before `docs/SAFETY.md` hardware row 14 (2026-09-16). That capture measured **one
+`.willSleep`/`.didWake` pair per lid close**, with **the six maintenance sleeps delivering nothing to
+either process** — an unprivileged `Tools/PowerObserver` and the built helper as root. The row is
+corrected in place above.
+
+**The second premise is false as stated, on `Mac16,5`.** On that machine a maintenance wake does not
+deliver `kIOMessageSystemHasPoweredOn` at all, so the message *does* tell a full wake from a dark one,
+and the "predicate cannot be written" half of the rejection is void. **Only that half.** The
+rejection gave two reasons, joined by "twice over", and the other stands untouched: § 4 forbids any
+firmware contact on wake, and a clear that reads or writes the fan on wake is firmware contact. The
+amendment's *conclusion* therefore survives on its remaining reason, and decision D17 as amended
+(D33) is not changed here.
+
+**Whether D33's alternative is worth re-opening is open, and is a maintainer's call.** What would
+re-open it is a full-wake predicate that this ADR can rely on, and one machine does not give that:
+the pairing was measured on `Mac16,5` only, and `CLAUDE.md` rule 11 forbids claiming Intel and M1/M2
+behave the same. `docs/SAFETY.md` row 14 now carries the unpaired-wake question as an `untested`
+item for those platforms. If a Mac family does deliver `kIOMessageSystemHasPoweredOn` on a
+maintenance wake with no paired `kIOMessageSystemWillSleep`, the seal's `.fault` line for a declined
+seal would fire once per maintenance wake overnight: log noise, not a safety problem, since § 4's
+seal compares `.willSleep` and `.didWake` generations and cannot latch on an unpaired wake.
+
+This amendment corrects a clause and an assumption row of a Proposed ADR rather than the decision
+they sit under. **Status stays Proposed.**
+
 ## Alternatives considered
 
 **In-process crash restore.** A signal handler calling IOKit is undefined behaviour on the one path
@@ -294,7 +324,7 @@ exactly that one.
 | `SMAppService` accepts `KeepAlive`/`RunAtLoad` in a daemon plist | Documented-plausible; unverifiable until a signing identity exists | Restart policy needs another mechanism — escalate before shipping self-renewal |
 | `F0Md`/`Ftst` are readable for reconciliation | Observed readable on `Mac16,5` | Reconciliation falls back to unconditional restore-to-automatic at startup — safe either way |
 | `io_connect_t` survives sleep/wake | **Observed for the read path only**, on `Mac16,5` / macOS 26.6.2 across seven Deep Idle sleep/wake transitions with zero read errors ([#68](https://github.com/blamechris/Aeolus/issues/68), `SMC-RESEARCH.md` § "Sleep/wake and the read connection — observed"). A write-authorised handle, hibernate/standby, and every other machine remain open | The reconnect-or-release rule is the answer either way, and stays: the helper's handle carries write authority and its reconnect path was not exercised |
-| One lid close delivers N `.willSleep`/`.didWake` pairs to a registered process | **Unmeasured** — the [#68](https://github.com/blamechris/Aeolus/issues/68) capture ran no registered process; basis is `pmset` cadence only | If maintenance sleeps deliver no `kIOMessageSystemWillSleep`, per-night exposure is one cycle rather than thirty; the [#209](https://github.com/blamechris/Aeolus/issues/209) amendment is unaffected either way |
+| One lid close delivers N `.willSleep`/`.didWake` pairs to a registered process | **Measured 2026-09-16, `Mac16,5` only: one pair per lid close**, to an unprivileged process and to the helper as root alike; the six maintenance sleeps delivered nothing to either (`docs/SAFETY.md` hardware row 14, `SMC-RESEARCH.md`). This row read **Unmeasured** until #278 corrected it in place (2026-12-24): the [#68](https://github.com/blamechris/Aeolus/issues/68) capture had run no registered process, and the basis was `pmset` cadence only. Intel and M1/M2 are `untested` | Where maintenance sleeps do deliver `kIOMessageSystemWillSleep`, per-night exposure is one cycle per maintenance sleep rather than one per lid close; the [#209](https://github.com/blamechris/Aeolus/issues/209) amendment is unaffected either way |
 
 Every hardware observation above is `Mac16,5`. A row that names no build was taken on macOS
 26.5.2; a row that names its own build (the `io_connect_t` row, 26.6.2) was taken on that build.
