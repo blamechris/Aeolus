@@ -38,7 +38,7 @@ extension Fanctl {
 
         @Option(
             name: .long,
-            help: "Only show this one key (exactly four characters, e.g. VP3b).")
+            help: "Only show this one key (exactly four printable ASCII bytes, e.g. VP3b).")
         var key: String?
 
         func run() async throws {
@@ -162,15 +162,46 @@ extension Fanctl {
 /// `FanctlError.swift`'s own documentation for why this is the one error type every
 /// `fanctl` read command shares, `dump` included.
 
-/// Validates `--key`'s format before any hardware I/O: exactly four ASCII characters,
-/// matching `SMCKey`'s own constructor. Returns a ready-to-throw message, or `nil` if the
-/// format is fine. Pure, so it is directly unit-testable without a connection — unlike
+/// Validates `--key`'s format before any hardware I/O, by asking `SMCKey` itself: exactly four
+/// bytes, each printable ASCII (0x20 to 0x7E). Returns a ready-to-throw message, or `nil` if
+/// the format is fine. Pure, so it is directly unit-testable without a connection — unlike
 /// the runtime failures above, a malformed `--key` genuinely is a usage mistake, so the
 /// caller throws this as a `ValidationError`, not `FanctlError`.
+///
+/// The message counts UTF-8 bytes, the unit `SMCKey` enforces, never `Character`s: `"\r\n"` is
+/// one `Character` of two bytes. It never echoes the input raw, since the input is whatever the
+/// caller's shell passed and may hold control bytes that would reach the terminal; see
+/// `escapedForMessage(_:)`.
 func keyFilterFormatError(_ key: String) -> String? {
     guard SMCKey(key) == nil else { return nil }
-    return "--key must be exactly four ASCII characters (e.g. VP3b); got '\(key)' "
-        + "(\(key.count) characters)."
+    return "--key must be exactly four bytes, each printable ASCII (0x20 to 0x7E, e.g. "
+        + "VP3b); got '\(escapedForMessage(key))' (\(key.utf8.count) bytes)."
+}
+
+/// The most bytes of a refused `--key` the message shows. A longer input is cut here and
+/// marked, so a pasted megabyte cannot flood the terminal; the byte count still states the
+/// whole length.
+private let maximumEchoedKeyBytes = 32
+
+/// `text` safe to print inside a quoted message: printable ASCII (0x20 to 0x7E) stays as it
+/// is, except `\`, which doubles so an escape cannot be forged by typing one; every other
+/// byte, controls, DEL, and each byte of a multi-byte scalar, becomes `\xNN`. Works on UTF-8
+/// bytes, the unit `SMCKey` counts, so what is shown is what was refused. Cut after
+/// `maximumEchoedKeyBytes` input bytes with a trailing `...`.
+func escapedForMessage(_ text: String) -> String {
+    var out = ""
+    for byte in text.utf8.prefix(maximumEchoedKeyBytes) {
+        switch byte {
+        case UInt8(ascii: "\\"):
+            out += "\\\\"
+        case 0x20...0x7E:
+            out.unicodeScalars.append(Unicode.Scalar(byte))
+        default:
+            out += "\\x" + String(format: "%02X", byte)
+        }
+    }
+    if text.utf8.count > maximumEchoedKeyBytes { out += "..." }
+    return out
 }
 
 /// The message for a well-formed `--key` that this machine's key table simply does not
@@ -374,10 +405,7 @@ enum DumpFormatter {
         let report = Report(
             generation: generationDescription(generation), declaredKeyCount: declaredKeyCount,
             crossCheck: crossCheck.map(CrossCheckSummary.init), entries: entries)
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        let data = try encoder.encode(report)
-        return String(decoding: data, as: UTF8.self)
+        return try FanctlJSON.encode(report)
     }
 
     static func renderTable(

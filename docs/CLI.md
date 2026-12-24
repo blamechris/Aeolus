@@ -97,7 +97,7 @@ Real examples, captured on `Mac16,5`:
 
 ```
 $ fanctl dump --key toolongkey
-Error: --key must be exactly four ASCII characters (e.g. VP3b); got 'toolongkey' (10 characters).
+Error: --key must be exactly four bytes, each printable ASCII (0x20 to 0x7E, e.g. VP3b); got 'toolongkey' (10 bytes).
 Usage: fanctl <subcommand>
   See 'fanctl --help' for more information.
 $ echo $?
@@ -113,6 +113,10 @@ $ echo $?
 
 The second is a fact about the hardware, discovered only after a full index walk — not a
 usage mistake — so there is no usage block, and the exit code is a plain `1`.
+
+A key holding a non-printable byte is shown escaped, never raw, and counted in bytes, the
+unit `SMCKey` enforces (`--key $'ab\x01c'` reads `got 'ab\x01c' (4 bytes)`; a CR LF is two
+bytes, not one character). Backslash doubles, and input past 32 bytes is cut with `...`.
 
 **Non-finite values never reach `--json`.** `SMCValue.scalar()` applies no finiteness
 guard on the way out of `SMCCore`, so a byte-order fault can in principle decode to
