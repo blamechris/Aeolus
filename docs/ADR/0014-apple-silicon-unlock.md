@@ -37,8 +37,8 @@ decides most of this ADR:
 
 | Observed on `Mac16,5`, read selectors only | Reported by community sources, unverified here |
 |---|---|
-| **The keys and their raw values.** `F0Md`, `F1Md` and `Ftst` exist as `ui8`. Every raw read on record is `00`, and every one was taken with no load and nothing holding a fan. `F<n>Md` was read in the 26.5.2 dump, and in the 27.0.1 dump and 30 ticks of [#323](https://github.com/blamechris/Aeolus/issues/323). `Ftst` was read in those, and on 26.6.2 at 2026-09-05 20:13 and before and after that night's lid close. One byte and attributes `0xD0` were recorded on 27.0.1 only | A naive `F<n>Md = 1` succeeds "when the system is not actively asserting control", and is refused with `0x82` when it is |
-| **What "held" reads as.** While a third-party tool held both fans, `F<n>Md` **decoded non-zero**; it read zero again with the tool still running (26.6.2, 2026-09-05). That reading is `FirmwareFanMode`'s fold — `0` is automatic, anything else is manual — not the byte ([#208](https://github.com/blamechris/Aeolus/issues/208)). Manual mode of *some* value is reachable on this hardware, by a route this project has not seen and will not inspect | `Ftst = 1` makes the thermal manager yield in about 3 s; retry budgets run to about 300 × 100 ms |
+| **The keys and their raw values.** `F0Md`, `F1Md` and `Ftst` exist as `ui8`. Every raw read on record before P1 is `00`, and every one was taken with no load and nothing holding a fan. *(Since P1, 2026-10-31: raw `3` is also on record, Apple's own stopped state on 27.2; see the P1′ amendment.)* `F<n>Md` was read in the 26.5.2 dump, and in the 27.0.1 dump and 30 ticks of [#323](https://github.com/blamechris/Aeolus/issues/323). `Ftst` was read in those, and on 26.6.2 at 2026-09-05 20:13 and before and after that night's lid close. One byte and attributes `0xD0` were recorded on 27.0.1 only | A naive `F<n>Md = 1` succeeds "when the system is not actively asserting control", and is refused with `0x82` when it is |
+| **What "held" reads as.** *(Confounded, 2026-12-24: P1 found raw `3` is Apple's own stopped state on 27.2, which this fold also called manual, so the 2026-09 readings below are not evidence that a third-party tool held anything.)* While a third-party tool was running, `F<n>Md` **decoded non-zero**; it read zero again with the tool still running (26.6.2, 2026-09-05). That reading is `FirmwareFanMode`'s fold — `0` is automatic, anything else is manual — not the byte ([#208](https://github.com/blamechris/Aeolus/issues/208)). Manual mode of *some* value is reachable on this hardware, by a route this project has not seen and will not inspect | `Ftst = 1` makes the thermal manager yield in about 3 s; retry budgets run to about 300 × 100 ms |
 | **The target key and Apple's speeds.** `F<n>Tg` is `flt` with attributes `0xD4`: bit `0x04` is set, so it is little-endian under ADR 0004. Under sustained load, `F0Tg` rose from 1350 to 2195 RPM with `F0Ac` tracking it (26.5.2). Other fan speeds recorded under Apple's control, with the key not recorded except where noted: at rest, fans stopped (26.6.2, 2026-08-20); `F0Ac` 1,343 RPM with `F0Tg`/`F1Tg` at 1350/1458 (26.5.2, 2026-07-25); `F0Ac` 1,529–1,578 RPM (27.0.1, 2026-10-08). Under a 40 s twelve-way load, 2372/2551 RPM; **45 s after that load stopped, 3433/3683 RPM** (2026-08-20). The speeds peak in the heat soak, after the load. D8's pre-flight is the first 10 Hz record of `F<n>Tg` through a load and its heat soak | The thermal manager "holds the fans in mode 3". **Unverified here**: no raw `F<n>Md` other than `0` has been recorded, and none under load or while a fan was held (#208). So whether Apple's management or a held fan reads `3` is unknown |
 | **Latency.** The worst read round trip was 11.45 ms over 912,000 reads (27.0.1) | Release must restore the mode **and** clear `Ftst`; sleep resets `Ftst` |
 | **The competing tool.** A competing fan-control tool was running in most recorded captures: its app and privileged helper throughout the [#296](https://github.com/blamechris/Aeolus/issues/296) latency runs, and present for #323. It was quit for the 2026-09-05 20:13 reading. The 2026-07-25 and 2026-08-20 sessions do not record it | — |
@@ -739,7 +739,7 @@ will not undo, a restore the firmware refuses — is a loud fan, not a hot one.
   live proxy for what Apple would ask of fan 0 (abort 9). *(At rest it cannot be seen. 1d is its
   test, and 1b is one if `Ftst` is written there: the P1′ amendment.)*
 
-The four steps:
+The steps (four as first written, five since the P1′ amendment added 1d):
 
 - **1a — at rest:** `fanctl set 0 50% --for 60s --json`, after 60 s of baseline. This is where the
   report says the naive write succeeds, because the system is not actively asserting control.
@@ -908,7 +908,7 @@ the maintainer's act, and it binds forward writes.**
   - The census counts clients and names no product. Nothing in the helper reads it.
 - **Quiescence, read-only.** 120 s at 2 Hz in which raw `F0Md`, `F1Md` and `Ftst` read `0` on every
   sample. This sees a writer that is holding, not one that is idle; on 2026-09-05 those two states
-  were minutes apart on this machine. So quiescence backs the exclusion rather than replacing it.
+  were read as minutes apart on this machine *(confounded, 2026-12-24: P1 shows the non-zero state may have been Apple's own stopped state)*. So quiescence backs the exclusion rather than replacing it.
   *(Restated by the P1′ amendment: `F<n>Md` in Apple's set, and no `3` above a zero target; see
   D9, as restated.)*
 - **In-run tripwire:** abort 3.

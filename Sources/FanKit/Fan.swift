@@ -60,7 +60,8 @@ public enum FanControlMode: String, Sendable, Hashable, Codable {
     /// naming it, and one it merely observes does not.
     ///
     /// A clarification of what the firmware's raw mode byte means — any value outside Apple's own,
-    /// `0` and `3` on `Mac16,5` (ADR 0014's P1′ amendment) — not a new meaning for the field: the
+    /// `0` and `3` (ADR 0014's P1′ amendment; the code applies the set on every machine, and
+    /// only the evidence is from `Mac16,5`) — not a new meaning for the field: the
     /// wire value and its decoding are unchanged, so `AeolusXPCVersion` does not move.
     case manualFixed
     /// Aeolus is driving the fan from a curve under an active lease.
