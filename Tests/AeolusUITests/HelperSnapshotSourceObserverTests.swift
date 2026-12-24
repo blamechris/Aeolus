@@ -115,7 +115,9 @@ struct HelperSnapshotSourceObserverTests {
 
         source.start()
         try #require(
-            await Support.eventually { await gate.arrivals == 1 }, "the ticket was asked for")
+            await Support.eventuallyAfterStalls {
+                await gate.arrivals == 1
+            }, "the ticket was asked for")
         source.stop()
         await gate.open()
         let sent = await Support.eventually(turns: 2_000) { await helper.requests > 0 }
@@ -138,7 +140,9 @@ struct HelperSnapshotSourceObserverTests {
 
         source.start()
         try #require(
-            await Support.eventually { await gate.arrivals == 1 }, "the ticket was asked for")
+            await Support.eventuallyAfterStalls {
+                await gate.arrivals == 1
+            }, "the ticket was asked for")
         try await Support.report(.interrupted, to: source, from: helper)
         try await Support.report(.handshaken, to: source, from: helper)
         await gate.open()
@@ -170,7 +174,9 @@ struct HelperSnapshotSourceObserverTests {
         try await helper.waitForRequests(1)
         await helper.reply(with: Support.snapshot())
         try #require(
-            await Support.eventually { await gate.arrivals == 1 }, "the reply was being judged")
+            await Support.eventuallyAfterStalls {
+                await gate.arrivals == 1
+            }, "the reply was being judged")
         clock.advance(by: source.freshnessBound)
         await gate.open()
         try await helper.waitForRequests(2)

@@ -41,11 +41,11 @@ struct AllFansControlRootTests {
         AllFansControlActions(composition: scene.root).choose(.seventyFive, on: window.polling)
 
         try #require(
-            await Support.eventually { await scene.lease.entries.acquires.count == 1 },
+            await Support.eventuallyAfterStalls { await scene.lease.entries.acquires.count == 1 },
             "the click asked for the fans")
         #expect(await scene.lease.entries.acquires.map(\.fanIndices) == [[0, 1]])
         try #require(
-            await Support.eventually { await !scene.lease.entries.applies.isEmpty },
+            await Support.eventuallyAfterStalls { await !scene.lease.entries.applies.isEmpty },
             "the grant was applied")
         #expect(
             await scene.lease.entries.applies == [try Fans.settings(.seventyFive, fans: [0, 1])])
@@ -90,9 +90,11 @@ struct AllFansControlRootTests {
         AllFansControlActions(composition: scene.root).chooseAutomatic()
 
         try #require(
-            await Support.eventually { await scene.lease.entries.releases == [held.lease.id] })
+            await Support.eventuallyAfterStalls {
+                await scene.lease.entries.releases == [held.lease.id]
+            })
         try #require(
-            await Support.eventually { await scene.lease.driver.state.isReleased },
+            await Support.eventuallyAfterStalls { await scene.lease.driver.state.isReleased },
             "the release was answered")
         await scene.finish()
     }
@@ -116,7 +118,9 @@ struct AllFansControlRootTests {
         AllFansControlActions(composition: scene.root).chooseAutomatic()
 
         try #require(
-            await Support.eventually { await scene.lease.entries.releases == [held.lease.id] })
+            await Support.eventuallyAfterStalls {
+                await scene.lease.entries.releases == [held.lease.id]
+            })
         await window.close()
         await scene.finish()
     }
@@ -171,7 +175,9 @@ struct AllFansControlRootTests {
         scene.root.selectAutomatic()
 
         try #require(
-            await Support.eventually { await scene.lease.entries.releases == [held.lease.id] })
+            await Support.eventuallyAfterStalls {
+                await scene.lease.entries.releases == [held.lease.id]
+            })
         await scene.finish()
     }
 
@@ -210,12 +216,12 @@ struct AllFansControlRootTests {
             cancelledAtTheCall.set(Task.isCancelled)
             root.take(target)
         }
-        try #require(await Support.eventually { cancelledAtTheCall.value != nil })
+        try #require(await Support.eventuallyAfterStalls { cancelledAtTheCall.value != nil })
         #expect(cancelledAtTheCall.value == true, "the caller was cancelled when it called take")
         caller.cancel()
 
         try #require(
-            await Support.eventually { await scene.lease.entries.acquires.count == 1 },
+            await Support.eventuallyAfterStalls { await scene.lease.entries.acquires.count == 1 },
             "the acquire was sent")
         let early = await Support.eventually(turns: 2_000) {
             let entries = await scene.lease.entries
@@ -224,7 +230,7 @@ struct AllFansControlRootTests {
         #expect(!early, "the parked acquire was not answered by the caller's cancellation")
         await scene.lease.helper.answerParked(.acquire)
         try #require(
-            await Support.eventually { await !scene.lease.entries.applies.isEmpty },
+            await Support.eventuallyAfterStalls { await !scene.lease.entries.applies.isEmpty },
             "the grant was applied")
         await scene.lease.helper.answerParked(.apply)
         _ = try await Self.confirmed(.fifty, fans: [0, 1], on: scene)
@@ -306,7 +312,7 @@ struct AllFansControlRootTests {
             Support.snapshot(fans: [Fans.offered(0), Fans.offered(1)]))
         AllFansControlActions(composition: scene.root).choose(.seventyFive, on: window.polling)
         try #require(
-            await Support.eventually { await !scene.lease.entries.applies.isEmpty },
+            await Support.eventuallyAfterStalls { await !scene.lease.entries.applies.isEmpty },
             "the first apply was sent")
         let lease = try #require(await scene.lease.helper.heldLeases.values.first)
         try await window.show(
@@ -399,7 +405,7 @@ struct AllFansControlRootTests {
     ) async throws -> HeldLease {
         let target = try Fans.target(percent, fans: fans)
         try #require(
-            await Support.eventually {
+            await Support.eventuallyAfterStalls {
                 await scene.lease.entries.states.contains { state in
                     if case .held(let held) = state, held.phase == .confirmed(target) {
                         return true

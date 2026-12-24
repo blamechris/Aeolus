@@ -48,10 +48,10 @@ extension PollingViewModelWatchRenderTests {
         let (viewModel, read, watch) = (fixture.viewModel, fixture.read, fixture.watch)
 
         viewModel.start()
-        try #require(await Support.eventually { await provider.parkedCount == 1 })
+        try #require(await Support.eventuallyAfterStalls { await provider.parkedCount == 1 })
         viewModel.stop()
         viewModel.start()
-        try #require(await Support.eventually { await provider.parkedCount == 2 })
+        try #require(await Support.eventuallyAfterStalls { await provider.parkedCount == 2 })
         try #require(viewModel.runningRefreshLoops == 2)
 
         // The stopped loop's read lands, and that loop ends.
@@ -105,7 +105,7 @@ extension PollingViewModelWatchRenderTests {
         let (viewModel, read, watch) = (fixture.viewModel, fixture.read, fixture.watch)
 
         viewModel.start()
-        try #require(await Support.eventually { await provider.parkedCount == 1 })
+        try #require(await Support.eventuallyAfterStalls { await provider.parkedCount == 1 })
         viewModel.stop()
 
         // With no consumer, the source ends its loop once this reply is recorded.
@@ -155,7 +155,7 @@ extension PollingViewModelWatchRenderTests {
         let (viewModel, read, watch) = (fixture.viewModel, fixture.read, fixture.watch)
 
         viewModel.start()
-        try #require(await Support.eventually { await provider.parkedCount == 1 })
+        try #require(await Support.eventuallyAfterStalls { await provider.parkedCount == 1 })
         viewModel.stop()
 
         try await helper.waitForRequests(1)
@@ -206,20 +206,20 @@ extension PollingViewModelWatchRenderTests {
 
         // A first read lands, so there are rows for a header to disagree with.
         viewModel.start()
-        try #require(await Support.eventually { await provider.parkedCount == 1 })
+        try #require(await Support.eventuallyAfterStalls { await provider.parkedCount == 1 })
         await provider.releaseOldest()
         try await read.waitForSleeps(1)
         try #require(viewModel.fans.map(\.control) == [.notTracked(refused)])
 
         // The loop's next tick begins a read while the helper still refuses; then stop().
         await read.release()
-        try #require(await Support.eventually { await provider.readsStarted == 2 })
+        try #require(await Support.eventuallyAfterStalls { await provider.readsStarted == 2 })
         viewModel.stop()
 
         // The connection is invalidated, and the new loop's first tick reads under that reason.
         try await Support.report(.invalidated, to: source, from: helper)
         viewModel.start()
-        try #require(await Support.eventually { await provider.readsStarted == 3 })
+        try #require(await Support.eventuallyAfterStalls { await provider.readsStarted == 3 })
         try #require(viewModel.controlSource == .notTracked(invalidated))
 
         // The stopped loop's read lands, and that loop ends; the new loop's read is in flight.

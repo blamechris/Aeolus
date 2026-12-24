@@ -1,6 +1,8 @@
 extension SnapshotTestSupport {
 
-    /// The wait `eventually(turns:_:)` makes when it is given no `turns` (#636).
+    /// The stall-tolerant `eventually` (#636), for a wait that must come out true: a
+    /// `try #require(await ...)` or an `#expect` of the result. Never for a wait that may come out
+    /// false, which would spend its whole ceiling; those stay on `eventually(turns:_:)`.
     ///
     /// Each step yields once and then sleeps one `LeaseScene.floorStep`, for at most
     /// `LeaseScene.floorPatience` steps or `LeaseScene.floorCeiling` of wall-clock time,
