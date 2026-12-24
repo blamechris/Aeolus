@@ -25,7 +25,7 @@ extension MemberAccessScan {
     ///   with the rest.
     /// - A modifier alone on a line, with the declaration beneath it, is written by the
     ///   formatter at twelve spaces for a member of such a type, which is eight once the level is
-    ///   removed, and so is in no population for the reason #605 gives.
+    ///   removed, and so is read as a member since #605, its modifier line being at four.
     static func outdentedSource(of file: String) throws -> String {
         try strippedSource(of: file)
             .split(separator: "\n", omittingEmptySubsequences: false)
