@@ -135,7 +135,8 @@ implements it.
 `fanctl set` requires `--for`, from 10 seconds to 8 hours, and holds its lease for that long,
 renewing it for the life of the process **and its parent**. It exits 6 on any loss the helper
 reports: a renewal error, a snapshot without its lease ID, a covered fan reclaimed by the system,
-or a thermal emergency. It never retries and never re-acquires. When it ends it releases and runs
+or a thermal emergency. It exits 8 or 9 instead if D2's safe-state check finds worse than
+that (`fanctl set --help` and the exit table in `docs/CLI.md` carry the rule). It never retries and never re-acquires. When it ends it releases and runs
 D2's safe-state check. The reasoning and the output contract are
 [#317](https://github.com/blamechris/Aeolus/issues/317)'s.
 
