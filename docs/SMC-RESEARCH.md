@@ -167,8 +167,8 @@ the SMC-side command protocol and not the macOS user-client ABI; it does not sta
 codes, so it is not a source for them and does not disagree with them. **No write command
 (`data8` = 6) has been issued by any Aeolus tool or throwaway spike on this machine**, so 6 is a
 value someone else documented and nothing here says how `Mac16,5` answers it. That is a statement
-about Aeolus's own tools, not about the firmware's history: a third-party tool moved `F<n>Md` on
-this machine (below).
+about Aeolus's own tools, not about the firmware's history: a third-party tool was running when `F<n>Md`
+decoded non-zero on this machine (below; the attribution is confounded, see the 2026-10-31 note).
 
 ### Enumeration and index integrity — agrees
 
@@ -448,8 +448,8 @@ printed `FirmwareFanMode`, not the byte it was decoded from.
 | Time (UTC) | `F0Md` (decoded) | `F1Md` (decoded) | Competing tool |
 |---|---|---|---|
 | 2026-09-05 ~16:40 | `0` | `0` | Macs Fan Control running, evidently not holding |
-| 2026-09-05 ~17:06 | non-zero (decoded fold, #208) | non-zero (decoded fold, #208) | Macs Fan Control running **and holding both fans** |
-| 2026-09-05 ~17:50 | `0` | `0` | Macs Fan Control still running, back to not holding |
+| 2026-09-05 ~17:06 | non-zero (decoded fold, #208) | non-zero (decoded fold, #208) | Macs Fan Control running **and holding both fans** *(read so at the time; confounded, see the 2026-10-31 note above)* |
+| 2026-09-05 ~17:50 | `0` | `0` | Macs Fan Control still running, back to not holding *(same caveat)* |
 | 2026-09-05 20:13 | `0` | `0` | Macs Fan Control **quit** (process absent) |
 
 The two non-zero cells were recorded as `1` when this table was written. What they establish is
@@ -460,7 +460,9 @@ this path a `0` is not "the key did not answer" (the snapshot path does fold tha
 Three things follow, and the third is the one worth keeping.
 
 **`F<n>Md` leaves `0` on `Mac16,5` (macOS 26.6.2) while a third-party tool holds the fan; to what
-value is not recorded.**
+value is not recorded.** *(Heading as written. Since 2026-12-24: confounded. The decoded non-zero may be
+Apple's own stopped state, raw `3`, which P1 read on 27.2; the attribution to the tool is not
+established. See the 2026-10-31 note above.)*
 
 > **Corrected 2026-10-09 ([#208](https://github.com/blamechris/Aeolus/issues/208)).** This
 > paragraph first read, in full: "**`F<n>Md` genuinely takes the value `1` on Apple Silicon.**
@@ -491,7 +493,7 @@ this section as though the value had been observed.
 
 **Nothing in Aeolus wrote `F<n>Md`.** `SMCConnection.write` is SPI-gated and throws, no write
 selector appears in `Sources` (`WritePathAbsenceTests`, green), and the whole suite was
-running read-only. A third-party tool moved the key, which is precisely the case ADR 0011
+running read-only. A third-party tool was running when the key moved (confounded, see the 2026-10-31 note), which is the case ADR 0011
 was written for and the case the 2026-09-04 triage on #103 predicted.
 
 **The value moves back on its own while that tool keeps running**, which is the finding that
@@ -518,7 +520,7 @@ beside the decoded mode, where it used to print the decoded mode alone as `0`/`1
 the table above was transcribed from. It carries an explicit note naming any fan found in manual
 and saying, on the plane's own `writeCapability` rather than on a
 literal, whether this build could have put it there. The **verdict** claims, and what a red verdict claimed was that this repository is
-broken, which it never was. A foreign hold was reproduced on 2026-09-13 during the #237
+broken, which it never was. A foreign hold was reproduced (as read then; confounded, see the 2026-10-31 note) on 2026-09-13 during the #237
 review and reddened the suite on a tree whose write path is `.notBuilt`; the same suite had
 been green an hour earlier on the same commit. The recording survives; the false claim does
 not.
@@ -606,7 +608,7 @@ read the real count each assert only a broad sanity range.
 
 - **A non-zero `F<n>Md`.** Nothing was holding a fan during this capture, so the decoded non-zero
   reading (recorded as `1` before the 2026-10-09 correction under #208; no raw byte other than `0`
-  has been recorded) is still an observation made on 26.6.2 only.
+  had been recorded then, and P1 has since read `3`) is still an observation made on 26.6.2 only.
 - **Every write.** Nothing was written. The questions that belong to E4 are exactly as open as
   they were: that writing `F<n>Md` engages manual control, that `Ftst` plus a retry loop yields
   the fans, the ~3 s yield, and the `0x82` write rejection.

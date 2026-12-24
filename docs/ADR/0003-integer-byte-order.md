@@ -132,7 +132,7 @@ the separate question tracked as issue #35, not a claim this fail-safe depends o
 be enumerated, control path included, so `SMCConnection.keyCount()` decodes it directly as
 big-endian in the enumeration layer — a guess, not a resolved fact, validated on every
 connection by the cross-check below. See `decodeKeyCountFallback(value:)` in
-`Sources/SMCCore/SMCConnection.swift`.
+`Sources/SMCCore/SMCConnection+KeyCount.swift`.
 
 Mechanically: the read layer resolves a `ByteOrder` per key at read time and stores it on
 `SMCValue`; `scalar()` consumes it for plain integers only. The resolution policy lives in

@@ -50,6 +50,11 @@ and there is no second register that does.
 > not a raw byte, and no raw `F<n>Md` byte other than `0x00` has been recorded on this machine. The
 > value a held fan reads is the community-reported `1`, not an observed one. This decision rests on
 > the register carrying no owner, which does not depend on which non-zero value it holds.
+>
+> **Note, 2026-12-24 (P1′, [#637](https://github.com/blamechris/Aeolus/issues/637)).** The "no raw byte other than
+> `0x00`" above was true when written. P1 (2026-10-31, macOS 27.2) has since read raw `3`, which is
+> Apple's own stopped state, so "in manual" now means outside `{0, 3}`, and the 2026-09 non-zero
+> readings are confounded with that state. See the P1 record in `docs/SMC-RESEARCH.md` ("Apple's own management reads `F<n>Md = 3`").
 
 Everything that *could* distinguish them was rejected:
 
@@ -424,6 +429,10 @@ worth its drift cost. The ruling is the architect's #303 consult, run on Opus.
 *(The 2026-09-05 readings in the rows below are confounded: they are the decoded fold, and P1
 found that Apple's own stopped state reads raw `3`, which that fold called manual. See ADR 0014's
 P1′ amendment and `docs/SMC-RESEARCH.md`'s P1 section.)*
+
+*(Note, 2026-12-24: in the "If it fails" column below, "Nothing — the mechanisms keyed on it were resting on a value
+nobody had witnessed" and the "competing tool holding them" were written on the old fold. The open risk
+is now ADR 0014's U17: a writer other than Apple leaving a fan at raw `0` or `3` is not seen as manual.)*
 
 | Assumption | Basis | If it fails |
 |---|---|---|

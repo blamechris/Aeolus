@@ -32,7 +32,8 @@ struct HelperHardwareTests {
 
     /// A fan another program holds in manual is a legitimate state of this development machine,
     /// not a regression in it. The 2026-09-05 readings once taken as a third-party tool holding
-    /// both fans are confounded: they are the old fold of Apple's own stopped state, raw `3`
+    /// both fans are confounded: the old fold also called Apple's stopped state (raw `3` on 27.2)
+    /// manual
     /// (`docs/SMC-RESEARCH.md` § "Apple's own management reads `F<n>Md = 3` when it stops the fans,
     /// and `0` when it spins them — P1, macOS 27.2"). `#expect(fan.mode ==
     /// .automatic)` conflated two different claims: "controllable by nothing" is a fact about
@@ -503,8 +504,9 @@ struct HelperHardwareTests {
     /// manual, that Aeolus is not accountable for, as `.foreignManualControl`
     /// ([ADR 0011](../../docs/ADR/0011-reconciliation-and-foreign-manual-control.md)) — and
     /// on the development machine that is a live condition rather than a hypothesis: Macs
-    /// Fan Control was observed holding both fans on 2026-09-05, and releasing them again
-    /// within the hour while still running (`docs/SMC-RESEARCH.md`).
+    /// Fan Control was read as holding both fans on 2026-09-05 and as releasing them again
+    /// within the hour while still running, readings that are confounded with Apple's own
+    /// stopped state (`docs/SMC-RESEARCH.md`, the 2026-10-31 note).
     ///
     /// Asserting `.writePathNotBuilt` unconditionally, as this did, made the test a report
     /// about whatever was on the reviewer's desktop. Asserting the pair makes it a report

@@ -288,6 +288,10 @@ client would be told *"another program holds it"* about:
 > above means reads non-zero. The `1` recorded in `docs/SMC-RESEARCH.md` is the decoded fold, and no
 > raw `F<n>Md` byte other than `0x00` has been recorded on this machine. The argument does not
 > depend on the value, only on the register naming no owner.
+>
+> **Note, 2026-12-24 (P1′).** "No raw byte other than `0x00`" held when written. P1 (2026-10-31, macOS 27.2) has
+> read raw `3`, Apple's own stopped state, so the 2026-09 non-zero readings are confounded and are not
+> evidence of a third-party hold. See the P1 section of `docs/SMC-RESEARCH.md`.
 
 **`handbackUnconfirmed` is deliberately not a fourth union.** It is a subset of
 `releasing.keys` by its own invariant, so every fan in it is already accounted for by the third
