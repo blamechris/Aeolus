@@ -295,7 +295,7 @@ public actor LeaseDriver {
     /// compiles and CI builds in Monitor Debug alone.
     ///
     /// What the failure says depends on the build system. SwiftPM's native one names the file
-    /// that wrote the import: `<offending file>:1:18: error: module 'AeolusLeaseControl' was not
+    /// that wrote the import: `<offending file>:<line>:<col>: error: module 'AeolusLeaseControl' was not
     /// compiled for testing [#ModuleNotTestable]`. Swift 6.4's default build system says
     /// `unable to resolve Swift module dependency to a compatible module: 'AeolusLeaseControl'`
     /// at the first file in path order that imports the module, which is not always the offender

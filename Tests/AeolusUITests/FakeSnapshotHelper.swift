@@ -168,13 +168,27 @@ enum SnapshotTestSupport {
     /// Yields the main actor until `condition` holds, for at most `turns` yields. A suspending
     /// wait, never a blocked thread and never a real clock: what it waits for is another task's
     /// next step, which only needs the actor to be let go.
+    ///
+    /// This one is a bare budget of yields, which a runner stall can spend in microseconds while
+    /// the work awaited sits unscheduled. Use it for a bounded negative, such as `turns: 200`
+    /// with a condition that never holds. A wait that must come out true takes `settle(until:)`.
     @MainActor
-    static func settle(turns: Int = 10_000, until condition: @MainActor () -> Bool) async -> Bool {
+    static func settle(turns: Int, until condition: @MainActor () -> Bool) async -> Bool {
         for _ in 0..<turns {
             if condition() { return true }
             await Task.yield()
         }
         return condition()
+    }
+
+    /// The stall-tolerant `settle`, for a wait that must come out true (#636). Spends a budget
+    /// of yields first, which keeps the usual case as fast as before, then falls back to
+    /// `eventuallyAfterStalls`, whose steps sleep and so are not spent by a runner stall.
+    /// A condition that never holds comes out `false` after at most `LeaseScene.floorCeiling`.
+    @MainActor
+    static func settle(until condition: @MainActor () -> Bool) async -> Bool {
+        if await settle(turns: 10_000, until: condition) { return true }
+        return await eventuallyAfterStalls { condition() }
     }
 
     /// A bounded wait on something an actor holds: yields until `condition` holds, for at most
@@ -198,11 +212,10 @@ enum SnapshotTestSupport {
     /// A bounded wait for a view model's refresh loop to end. Replaces awaiting the loop's task,
     /// which no cancellation interrupts: a loop that never ends is a `false` here, and the test
     /// stops the view model and fails, rather than holding `swift test` open. The bound is in
-    /// turns, generous because the loop's steps cross other actors, and spent only on failure.
+    /// yields and then stall-tolerant steps (#636), so a runner stall cannot spend it.
     @MainActor
     static func refreshLoopEnds(_ viewModel: PollingViewModel) async -> Bool {
-        let turns = 1_000_000
-        return await settle(turns: turns) { !viewModel.isRefreshLoopRunning }
+        await settle { !viewModel.isRefreshLoopRunning }
     }
 
     /// A bounded wait for the fake to have seen `count` requests.
