@@ -247,10 +247,12 @@ struct StallTolerantWaitTests {
     ///   are a measurement and no constant of the target.
     /// - **Not longer than the backstop.** `ClockBackstop` runs every deadline of a harness out
     ///   once it has lived `ClockBackstop.defaultBudget`, and it starts when the harness is built,
-    ///   before any wait here begins. So no budget makes a wait end *before* the backstop fires:
-    ///   a delivery that never comes is reported after it, by as long as the harness had lived
-    ///   when the wait began, and a client call still parked has been told by then that its
-    ///   deadline ran out. The bound keeps that lag from growing with the budget, and claims no
+    ///   before any wait here begins. So a wait of exactly 30 s ends after the backstop fires, by
+    ///   as long as the harness had lived when the wait began, and a delivery that never comes is
+    ///   reported after it; a shorter budget ends sooner, before the backstop if it is short
+    ///   enough (the default 5 s wait does); a longer one ends later still, which the bound
+    ///   refuses. A client call still parked at 30 s has been told by then that its deadline ran
+    ///   out. The bound keeps the lag past the backstop from growing with the budget, and claims no
     ///   more. It is not a licence for a wait on the client's reaction to a clock advance:
     ///   see ``StallTolerantWait/deliveryBudget``.
     /// - **Under the ceiling.** A wait ends at the ceiling whatever it has compensated, so a
