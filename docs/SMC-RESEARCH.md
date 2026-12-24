@@ -31,7 +31,7 @@ one and for the 2026-09-05 lid-close capture. It has run 27.0.1 (26A434) since a
 2026-10-03 16:55 UTC, and every capture from 2026-10-07 through 2026-10-26 on record here is on
 27.0.1 (the `FNum` read of 2026-10-26 is the latest). It ran 27.2 (26B123) for the P1 capture of
 2026-10-31 (see "Apple's own management reads `F<n>Md = 3`", below) and for the `READ_INDEX`
-observations recorded for #627 (the `READ_INDEX` sections, above). **The date of the 27.0.1 to 27.2 upgrade is unrecorded**, as is the
+observations (the `READ_INDEX` sections, above). **The date of the 27.0.1 to 27.2 upgrade is unrecorded**, as is the
 date of the 26.6.2 to 27.0.1 one. **Observations from 2026-09 and earlier were made on macOS 26
 (26.6.2, or 26.5.2 for the earliest sessions), not on the 27.2 shown in the row above**, and none of
 them is assumed to hold on 27.2 until it has been re-checked there. Each observation below is scoped

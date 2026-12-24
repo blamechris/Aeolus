@@ -126,7 +126,7 @@ verify.
 | macOS 14 Sonoma | `untested` | |
 | macOS 15 Sequoia | `untested` | |
 | macOS 26 | `untested` | Development platform until the upgrade to 27 (by 2026-10-03; 26.5.2, then 26.6.2). |
-| macOS 27 | `untested` | Development platform since at least 2026-10-03 (27.0.1, 26A434; 27.2, 26B123 by 2026-10-31). |
+| macOS 27 | `untested` | Development platform since at least 2026-10-03 (27.0.1, 26A434; 27.2, 26B123 for the 2026-10-31 capture). |
 
 ## How this file gets updated
 
