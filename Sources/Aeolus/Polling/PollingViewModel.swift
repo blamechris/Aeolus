@@ -116,6 +116,9 @@ public final class PollingViewModel: ObservableObject {
     /// Where the control facts on screen came from, for the whole machine.
     @Published public private(set) var controlSource: ControlSource = .notTracked(.nothingReadYet)
 
+    /// Where the `fans`/`sensors` on screen were read from. See `ReadingSource`.
+    @Published private(set) var readingSource: ReadingSource = .none
+
     /// Moves as the last step of every change a consumer must see whole: each `phase`
     /// assignment, and each withdrawal the authority watch makes, which changes no phase. A
     /// consumer that reads several properties together (`MenuBarViewModel`) subscribes to this
@@ -341,12 +344,13 @@ public final class PollingViewModel: ObservableObject {
         }
     }
 
-    /// Puts one snapshot on screen: fans, sensors, the emergency and the lease, all from it.
+    /// Puts one snapshot on screen: fans, sensors, the emergency and the lease.
     private func render(_ shown: RenderedSnapshot) {
         let snapshot = shown.snapshot
         phase = .polling
         fans = SnapshotReadings.fans(in: snapshot)
         sensors = SnapshotReadings.sensors(in: snapshot, labelSource: labelSource)
+        readingSource = .helperSnapshot
         thermalEmergency = snapshot.isThermalEmergencyActive ? .active : .inactive
         controlSource = .helperSnapshot(activeLease: snapshot.activeLease)
         lastUpdated = shown.receivedAt
@@ -385,6 +389,7 @@ public final class PollingViewModel: ObservableObject {
         case .success(let snapshot):
             fans = snapshot.fans
             sensors = snapshot.sensors
+            readingSource = .directRead
             discoveredSensors = snapshot.discovery
             lastUpdated = snapshot.capturedAt
             phase = .ready

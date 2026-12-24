@@ -43,6 +43,10 @@ struct MenuBarContentView: View {
 
             Divider()
 
+            Text(ReadingSourceDisplay.text(for: viewModel.readingSource))
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+
             controlSourceLine(ControlSourceDisplay.text(for: viewModel.controlSource))
 
             statusText
