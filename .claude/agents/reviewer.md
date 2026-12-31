@@ -67,7 +67,7 @@ Work through all of these on any change to the helper or the write path:
 
 ## When to escalate rather than approve
 
-Send it to the `architect` agent (Fable) instead of approving when:
+Send it to the `architect` agent instead of approving when:
 
 - The change alters the *shape* of the privilege boundary rather than its implementation
 - The Apple Silicon unlock strategy is being changed

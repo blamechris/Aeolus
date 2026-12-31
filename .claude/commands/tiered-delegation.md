@@ -10,11 +10,11 @@ The core invariant: **the model you are running as is the ceiling, not the defau
 
 ## The tier ladder
 
-`fable > opus > sonnet > haiku`. Subagent definitions in `.claude/agents/` pin each tier: `architect` (fable), `reviewer` (opus), `implementer` (sonnet), `chore-runner` (haiku).
+`fable > opus > sonnet > haiku`. Subagent definitions in `.claude/agents/` pin each tier: `architect` (opus), `reviewer` (opus), `implementer` (sonnet), `chore-runner` (haiku).
 
 Route by **blast radius, not apparent difficulty** — a three-line change in `Sources/AeolusHelper` outranks a thousand-line SwiftUI refactor. This project ships a root daemon that writes to firmware, so the cost of a cheap tier getting it wrong is not a failed test.
 
-**Hard rule:** no Sonnet-authored code lands in `AeolusHelper` or `SMCCore`'s write path without Opus review. Do not assume `fable` is present in every harness; fall back to `opus` and say so rather than silently downgrading a decision that was meant to be escalated.
+**Hard rule:** no Sonnet-authored code lands in `AeolusHelper` or `SMCCore`'s write path without Opus review. Fable is for the main session, and only for the hardest decisions; never use a Fable subagent unless the maintainer asks for one on that task. If the harness has no `fable`, use `opus` and say so.
 
 Resolve the ladder **relative to the session model** at invocation time:
 
@@ -24,7 +24,7 @@ Resolve the ladder **relative to the session model** at invocation time:
 
 When only one tier exists, everything runs at the ceiling and this skill's value reduces to the verification and role rules — that is fine; never invent a tier.
 
-**Choosing the session ceiling is itself the biggest tier decision.** Routine orchestration belongs on **a mid-tier ceiling, not the top-most tier**: the orchestrator's main thread re-reads its full context at cache-read rates on every turn, and the top tier's cache-read rate is roughly double the tier below it — so a marathon orchestrated from the top tier pays double on the largest cost component for work a mid-tier ceiling handles fine (dispatching waves, running merge gates, writing briefs, triaging queues). Reserve the top-most tier (fable) for the moments that actually need it: **convergence assessment** (is this run genuinely done?), **adjudicating ambiguous-blocked calls** (blocked-for-real vs blocked-by-timidity), and **gnarly decomposition** (carving an epic whose seams aren't obvious). Start those as fresh, narrow sessions or delegate them up only when the harness lists the tier as available — a standing marathon session at the top tier is an anti-pattern, not a safety margin.
+**Choosing the session ceiling is itself the biggest tier decision.** Routine orchestration belongs on **a mid-tier ceiling, not the top-most tier**: the orchestrator's main thread re-reads its full context at cache-read rates on every turn, and the top tier's cache-read rate is roughly double the tier below it — so a marathon orchestrated from the top tier pays double on the largest cost component for work a mid-tier ceiling handles fine (dispatching waves, running merge gates, writing briefs, triaging queues). Reserve the top-most tier (fable) for the moments that actually need it: **convergence assessment** (is this run genuinely done?), **adjudicating ambiguous-blocked calls** (blocked-for-real vs blocked-by-timidity), and **gnarly decomposition** (carving an epic whose seams aren't obvious). Start those as fresh, narrow sessions when the harness lists the tier as available — a standing marathon session at the top tier is an anti-pattern, not a safety margin.
 
 ## Role split (who does what)
 

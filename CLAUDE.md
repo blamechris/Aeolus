@@ -124,7 +124,7 @@ outranks a large SwiftUI refactor.
 
 | Tier | Agent | Use for |
 |---|---|---|
-| **Fable** | `architect` | Decisions expensive to reverse: the Apple Silicon unlock strategy, security review of the XPC boundary and client authorisation, safety subsystem design review, licence strategy. Call it **before** implementation, not to repair it. |
+| **Opus** | `architect` | Decisions expensive to reverse: the Apple Silicon unlock strategy, security review of the XPC boundary and client authorisation, safety subsystem design review, licence strategy. Call it **before** implementation, not to repair it. For the hardest of these, the main session itself uses Fable. |
 | **Opus** | `reviewer`, and this session | Epic decomposition, issue specs, reviewing all Sonnet output, integration, and **any code that writes to the SMC or runs as root**. |
 | **Sonnet** | `implementer` | SwiftUI views, data models, catalog wiring, unit tests, CLI argument parsing, CI YAML, documentation prose, refactors with tests already green. The bulk of the work. |
 | **Haiku** | `chore-runner` | Labels, issue templates, changelog entries, formatting, mechanical renames. |
@@ -140,14 +140,14 @@ Escalate immediately, without being asked, when any of these is true:
 
 - **The task touches the privilege boundary** — XPC, client authorisation, entitlements,
   the helper's lifecycle. Sonnet → Opus. If it changes the boundary's *shape* rather than
-  its implementation, Opus → Fable.
+  its implementation, call `architect`.
 - **A test fails in a way that suggests the design is wrong**, not the code. Do not fix
   the test. Escalate.
 - **Hardware behaviour contradicts documented expectations.** This is the expected case on
   the Apple Silicon path. Record it in `docs/SMC-RESEARCH.md` and escalate rather than
   coding around it.
 - **Two approaches both look correct and the choice is hard to undo.** That is precisely
-  the Fable case; a cheap consultation now beats an expensive migration later.
+  the `architect` case; a cheap consultation now beats an expensive migration later.
 
 ## Working in this repository
 

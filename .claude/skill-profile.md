@@ -93,6 +93,6 @@ Always test these before declaring a fan-control change good:
 File findings as issues rather than fixing inline. Anything in the first list failing is `safety-critical`.
 
 ## tiered-delegation Customizations
-Route by blast radius, not apparent difficulty. Subagents are defined in `.claude/agents/`: `architect` (Fable), `reviewer` (Opus), `implementer` (Sonnet), `chore-runner` (Haiku).
+Route by blast radius, not apparent difficulty. Subagents are defined in `.claude/agents/`: `architect` (Opus), `reviewer` (Opus), `implementer` (Sonnet), `chore-runner` (Haiku).
 
 Hard rule: no Sonnet-authored code lands in `AeolusHelper` or `SMCCore`'s write path without Opus review. Escalation triggers are in `CLAUDE.md` — a task touching the privilege boundary, a test failing in a way that suggests the design is wrong, hardware behaviour contradicting documentation, or two hard-to-reverse approaches both looking correct.
