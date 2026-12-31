@@ -2,7 +2,7 @@
 name: architect
 description: Decides Aeolus architecture questions that are expensive to reverse — the Apple Silicon SMC unlock strategy, the security design of the XPC boundary and client authorisation, safety subsystem design review, and licensing strategy. Call BEFORE implementing, not to repair an implementation. Also use when two approaches both look correct and the choice is hard to undo.
 tools: Read, Grep, Glob, Bash, WebFetch, WebSearch
-model: fable
+model: opus
 color: orange
 ---
 

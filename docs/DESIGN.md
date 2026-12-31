@@ -467,7 +467,7 @@ The orchestrating agent should route work by **blast radius**, not by apparent d
 
 | Tier | Use for |
 |---|---|
-| **Fable 5** (top) | Architecture decisions that are expensive to reverse; the Apple Silicon unlock strategy; security review of the XPC boundary and client authorization; safety subsystem design review; license strategy. Call it *before* implementation, not to fix implementation. |
+| **Opus 5** (`architect` agent) | Architecture decisions that are expensive to reverse; the Apple Silicon unlock strategy; security review of the XPC boundary and client authorization; safety subsystem design review; license strategy. Call it *before* implementation, not to fix implementation. For the hardest of these, the main session itself uses Fable. |
 | **Opus 5** (orchestrator, default) | Epic decomposition, writing issue specs, reviewing all Sonnet output, integration, and **any code that can write to the SMC or runs as root**. |
 | **Sonnet 5** | SwiftUI views, data models, catalog wiring, unit tests, CLI argument parsing, CI YAML, docs prose, refactors with tests already green. The bulk of the work. |
 | **Haiku 4.5** | Labels, issue templates, changelog entries, formatting, mechanical renames. |
@@ -475,7 +475,7 @@ The orchestrating agent should route work by **blast radius**, not by apparent d
 **Hard rule:** no Sonnet-authored code lands in `AeolusHelper` or `SMCCore`'s write path
 without Opus review. Everything else is fair game for delegation.
 
-**Escalation triggers** (Sonnet → Opus → Fable): a task touches the privilege boundary; a
+**Escalation triggers** (Sonnet → Opus → `architect`): a task touches the privilege boundary; a
 test fails in a way that suggests the design is wrong rather than the code; hardware behavior
 contradicts documented expectations; two approaches both look correct and the choice is
 hard to undo.
