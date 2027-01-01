@@ -67,7 +67,7 @@ struct EngagementUndoRefusedTests {
             try await landed.driver.engageManualControl(of: landed.fan(0))
         }
         #expect(
-            undone as? EngagementRefusal == .yieldDidNotArrive(fan: 0, steps: 35),
+            undone as? EngagementRefusal == .yieldDidNotArrive(fan: 0, steps: 100),
             "an undo that landed threw \(undone as Any)")
         #expect(await landed.plane.keyWrites.last == .forceKey(0), "the undo did not land")
 
@@ -177,9 +177,9 @@ struct EngagementUndoRefusedTests {
         let machine = ReclamationMachine(
             plane: plane, fans: [0: .automatic(at: 1_800)], interfering: sensing)
         try await machine.hold(fan: 0, commanding: 2_400)
-        // The 35th step is the budget's last: the firmware stops taking writes once it returns,
+        // The 100th step is the budget's last: the firmware stops taking writes once it returns,
         // and before the undo.
-        await sensing.interfere(beforeEngageStep: 35) {
+        await sensing.interfere(beforeEngageStep: 100) {
             await sensing.interfere { await plane.advance() }
         }
 
@@ -190,7 +190,7 @@ struct EngagementUndoRefusedTests {
         let reengage = machine.safetyLog.lines(
             containing: "could not re-engage manual control of fan 0")
         #expect(reengage.count == 1, "§ 5 did not route the cause as a refused re-engage")
-        #expect(reengage.allSatisfy { $0.contains("yieldDidNotArrive(fan: 0, steps: 35)") })
+        #expect(reengage.allSatisfy { $0.contains("yieldDidNotArrive(fan: 0, steps: 100)") })
         #expect(machine.safetyLog.lines(containing: "re-assert of fan 0 was refused").isEmpty)
         #expect(await machine.watchdog.fansUnderManualControl == [0], "§ 5 gave the fan up")
 
@@ -215,7 +215,7 @@ struct EngagementUndoRefusedTests {
     @Test("Level 6's table answers a wrapper as it answers the cause")
     func theAnswerReadsTheCause() {
         let causes: [any Error] = [
-            EngagementRefusal.yieldDidNotArrive(fan: 0, steps: 35),
+            EngagementRefusal.yieldDidNotArrive(fan: 0, steps: 100),
             EngagementRefusal.leaseNotLive(fan: 0),
             EngagementRefusal.preempted(fan: 0, by: .thermalEmergency),
             FanControlPlaneError.supersededAfterWrite,

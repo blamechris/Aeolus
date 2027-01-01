@@ -67,13 +67,13 @@ struct EngagementDriverTests {
 
     // MARK: - Refusing, and undoing
 
-    /// The budget: 3.5 s of polling, so at most 35 steps, then the undo — the fan's mode and,
+    /// The budget: 10 s of polling, so at most 100 steps, then the undo — the fan's mode and,
     /// with no engaged fan left, the key this engagement set.
     @Test("A yield that never arrives exhausts the budget and is undone")
     func aYieldThatNeverArrivesIsUndone() async throws {
         let rig = try await EngagementRig(unlock: .neverYields)
 
-        await #expect(throws: EngagementRefusal.yieldDidNotArrive(fan: 0, steps: 35)) {
+        await #expect(throws: EngagementRefusal.yieldDidNotArrive(fan: 0, steps: 100)) {
             try await rig.driver.engageManualControl(of: rig.fan(0))
         }
 

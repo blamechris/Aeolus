@@ -8,13 +8,16 @@ enum UnlockLimits {
     /// reads and every restore are admitted between steps.
     static let pollInterval: Duration = .milliseconds(100)
 
-    /// How long an engagement waits for the firmware to yield before it undoes and refuses: run
-    /// 1's 3.5 s, so at most 35 steps. Sized to the report (U3). `apply`'s client deadline is
-    /// derived from the gate's bounds, which count this, so raising it needs no client change
-    /// while it stays within `WatchdogLimits.gateWaiterAlarm`. Past that it lengthens
+    /// How long an engagement waits for the firmware to yield before it undoes and refuses: 10 s,
+    /// so at most 100 steps. Run 1's 3.5 s ran out with every mode write refused, 0.2 s before
+    /// both fans' targets left 0 under `Ftst = 1` (ADR 0014's run-1 first-attempt amendment, U3),
+    /// so the budget is raised for a diagnostic of 1a alone; that amendment's item 6 sets it again
+    /// before the full repeat or E4's merge. `apply`'s client deadline is derived from the
+    /// gate's bounds, which count this, so raising it needs no client change while it stays
+    /// within `WatchdogLimits.gateWaiterAlarm`, as 10 s does exactly. Past that it lengthens
     /// `FanExaminationGate.lawfulHold`, and `HelperClientDeadlineTests` requires the client's copy
     /// to follow. A budget that proves too short fails safe.
-    static let yieldBudget: Duration = .milliseconds(3_500)
+    static let yieldBudget: Duration = .milliseconds(10_000)
 }
 
 /// § 3's half of what an engagement owes it

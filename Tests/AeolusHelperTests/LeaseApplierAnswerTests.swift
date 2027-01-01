@@ -340,7 +340,7 @@ struct LeaseApplierAnswerTests {
                 .fault(.manualControlUnavailable(reason: .foreignManualControl))
             ),
             (
-                EngagementRefusal.yieldDidNotArrive(fan: 0, steps: 35),
+                EngagementRefusal.yieldDidNotArrive(fan: 0, steps: 100),
                 .fault(.helperFailed(detail: Rules.Detail.yieldDidNotArrive))
             ),
             (

@@ -135,14 +135,23 @@ struct EngagementEpochTests {
     /// **Mutation:** in `PlaneWriteLedger.beginEngagement(fanAt:)`, skip the clear of the fan's
     /// in-progress record. Run: red, at the retry line: the fresh step meets the stale record, is
     /// superseded and is retried. The old mutation — make `firstStep(of:)` call the step once,
-    /// with no retry — no longer turns this red, because nothing here is retried.
+    /// with no retry — no longer turns this red, because nothing here is retried. Second mutation:
+    /// delete the `handBack` call in `EngagementDriver.engageManualControl(of:)`'s refusal path.
+    /// Run: red, at the undo check: without it the test could pass with no undo to go stale.
     @Test("A fresh engagement after an undo is not superseded by that undo")
     func aFreshEngagementAfterAnUndoProceeds() async throws {
-        let rig = try await EngagementRig(unlock: .heldUntilForced(stepsToYield: 100))
-        for _ in 0..<2 {
-            await #expect(throws: EngagementRefusal.yieldDidNotArrive(fan: 0, steps: 35)) {
+        let rig = try await EngagementRig(unlock: .heldUntilForced(stepsToYield: 1_000))
+        for engagement in 1...2 {
+            await #expect(throws: EngagementRefusal.yieldDidNotArrive(fan: 0, steps: 100)) {
                 try await rig.driver.engageManualControl(of: rig.fan(0))
             }
+            // The stale record this test is about comes from the undo, so each undo is checked
+            // to have been written: the yield lies beyond every budget, so nothing else would
+            // notice an engagement that refused without undoing.
+            let undone = await rig.plane.keyWrites.filter {
+                $0 == .mode(fan: 0, value: 0) || $0 == .forceKey(0)
+            }
+            #expect(undone.count == engagement * 2, "engagement \(engagement) was not undone")
         }
         #expect(
             rig.log.lines(containing: "retrying it once").isEmpty,
@@ -337,18 +346,19 @@ struct EngagementEpochTests {
     @Test("A successful undo raises no fault")
     func aSuccessfulUndoRaisesNoFault() async throws {
         let rig = try await EngagementRig(unlock: .neverYields)
-        await #expect(throws: EngagementRefusal.yieldDidNotArrive(fan: 0, steps: 35)) {
+        await #expect(throws: EngagementRefusal.yieldDidNotArrive(fan: 0, steps: 100)) {
             try await rig.driver.engageManualControl(of: rig.fan(0))
         }
         #expect(rig.log.faults.isEmpty, "\(rig.log.faults)")
         #expect(rig.log.lines(containing: "the restore landed").count == 1)
     }
 
-    /// Run 1's figures, pinned where they are defined (ADR 0014 D3): a change is a decision.
+    /// Run 1's figures, pinned where they are defined (ADR 0014 D3; the budget raised by the run-1
+    /// amendment): a change is a decision.
     @Test("The poll interval and yield budget are run 1's")
     func theUnlockLimitsAreRunOnes() {
         #expect(UnlockLimits.pollInterval == .milliseconds(100))
-        #expect(UnlockLimits.yieldBudget == .milliseconds(3_500))
+        #expect(UnlockLimits.yieldBudget == .milliseconds(10_000))
     }
 
     /// Forward writes (`F<n>Md = 1`, `Ftst = 1`) after the first occurrence of `marker`.
