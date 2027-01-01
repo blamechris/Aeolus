@@ -138,7 +138,7 @@ struct EngagementEpochTests {
     /// with no retry — no longer turns this red, because nothing here is retried.
     @Test("A fresh engagement after an undo is not superseded by that undo")
     func aFreshEngagementAfterAnUndoProceeds() async throws {
-        let rig = try await EngagementRig(unlock: .heldUntilForced(stepsToYield: 100))
+        let rig = try await EngagementRig(unlock: .heldUntilForced(stepsToYield: 1_000))
         for _ in 0..<2 {
             await #expect(throws: EngagementRefusal.yieldDidNotArrive(fan: 0, steps: 100)) {
                 try await rig.driver.engageManualControl(of: rig.fan(0))

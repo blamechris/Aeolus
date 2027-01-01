@@ -295,8 +295,8 @@ twelve-way load while Apple's controller ramps `F<n>Tg`, then through the heat s
    - **Y-read:** read raw `F<n>Md`. If it still reads the non-zero value → `.awaitingYield`, with
      nothing written. Otherwise, proceed as Y-write. *(Withdrawn by the P1′ amendment.)*
 
-   When `UnlockLimits.yieldBudget` elapses — 3.5 s for run 1, so at most 35 steps *(10 s, at most
-   100 steps, since the run-1 first-attempt amendment)* — the driver undoes and refuses. **No turn is held between steps.** The step records the time from `Ftst`'s
+   When `UnlockLimits.yieldBudget` elapses — 3.5 s for run 1, so at most 35 steps *(10 s, at
+   most 100 steps, since the run-1 first-attempt amendment)* — the driver undoes and refuses. **No turn is held between steps.** The step records the time from `Ftst`'s
    acceptance to `.engaged`, and the step count.
 5. **On `.engaged`**, the driver registers the fan with § 3, runs D4's after-check and returns.
    `apply` then registers the fan with § 5, commands its target, and reads `F<n>Tg` back.
@@ -2454,7 +2454,8 @@ amendment.
 - *A fan the system took back before a re-apply* is #381's one-cycle residual.
 - *The bounds rest on U3's 3.5 s yield,* and routine holds are assumed to last milliseconds.
   Neither is measured. *(Run 1 (D8) measures both, with the actor hops under a hold and how late
-  the gate's timers wake: the A6 PR-2 amendment.)*
+  the gate's timers wake: the A6 PR-2 amendment. The run-1 first-attempt amendment raises the
+  budget to 10 s, which leaves `lawfulHold` at 30 s.)*
 - *Until level 6 takes the gate,* it excludes nothing but § 5 from itself, and the assumption row
   "One engagement per fan at a time" stays as written. *(Superseded by the A6 PR-2 amendment below:
   level 6 takes the gate, and the row now reads "enforced by the gate".)*
@@ -4527,15 +4528,16 @@ to one sample (about 0.1 s). The raw records stay outside the repository.
   every one `0x82`, the last at 18:49:34.156. It refused `yieldDidNotArrive(fan: 0, steps: 33)`.
 - The undo wrote `F0Md = 0` (`0x82`) and `Ftst = 0` (`0x00`); the lease's release wrote `F0Md = 0`
   three more times (`0x82`). Two `.fault` lines; fan 0's availability became `restoreToAutomaticFailed`;
-  `fanctl` exited 9; the watcher raised abort 4. The session wrote nothing forward and ended at End A.
+  `fanctl` exited 9; the watcher raised abort 4. Nothing forward was written after the undo, and the
+  session ended at End A.
 - The raw record, every change of the five keys: `Ftst` 0 → 1 at 18:49:31.155 (0.41 s after the write);
   **`F0Md` and `F1Md` 3 → 0 at 18:49:33.355**, about 2.6 s after `Ftst = 1`; `F0Tg` 1350 and `F1Tg` 1458,
   each fan's floor, at 18:49:34.347, about 3.6 s after it and 0.19 s after the budget's last write;
   `Ftst` 1 → 0 at 18:49:35.219 (1.06 s after the write); targets 0 at 18:49:36.205; modes 3 at
   18:49:37.190. No sample read `1` in either mode key. Steps 25 to 33 read raw `0` before their write.
 - At the `main` reinstall (18:59:54), the branch helper's orderly teardown wrote `F0Md = 0` five times and
-  `F1Md = 0` twice, all `0x82`, over raw `3` with `Ftst` reading 0 for ten minutes; `Ftst = 0` was
-  accepted; it exited 1.
+  `F1Md = 0` twice, all `0x82`, over raw `3` with `Ftst` reading 0 for ten minutes; it wrote
+  `Ftst = 0` twice, both accepted; it exited 1.
 - All 44 mode-key writes answered `0x82`; all 4 `Ftst` writes answered `0x00`. The worst write round trip
   was 1.118 ms.
 
@@ -4562,17 +4564,23 @@ No write was made in the state that would decide it: modes 0, targets at the flo
   spinning, and stayed in Apple's set. U7's "at rest it cannot be seen" is wrong on 27.3.1. This is not
   U7's "observed holding", so the minimal-run amendment's (a) stands; the classification goes to the
   architect with the next amendment.
-- **U8:** holds for writes so far (1.118 ms worst of 48).
+- **U8:** holds for writes so far: 1.118 ms worst of 48 (44 mode-key writes, and `Ftst` written once to
+  `1` and three times to `0`).
 - **U14:** held: `Ftst` read 0 outside the helper's own writes.
 - `Ftst`'s reads lag its writes by 0.30–0.41 s when set and 0.95–1.06 s when cleared.
 
 **Decided** (proposed):
-1. **`UnlockLimits.yieldBudget` is 10 s,** at most 100 steps at the 100 ms poll. It is about 2.8 times
-   the observed change, and the largest budget that leaves `FanExaminationGate.lawfulHold` at
-   `max(budget + 2G, 3G)` = 30 s, so `examinationWait` (32 s), `HelperClientDeadlines.applyPerFan` (52 s)
-   and the client's copy do not move. It is inside the 30 s lease, which `fanctl` renews every 10 s: a
-   renewal queued behind a 10 s `apply` still lands with about 19 s to spare. § 3's cycle bound is
-   untouched (D7: no turn is held between steps).
+1. **`UnlockLimits.yieldBudget` is 10 s,** at most 100 steps at the 100 ms poll. It is about 3.8 times
+   the 2.6 s to the mode change, and 2.8 times the 3.6 s to the targets moving. It is the largest
+   budget that leaves `FanExaminationGate.lawfulHold` at `max(budget + 2G, 3G)` = 30 s, so
+   `examinationWait` (32 s), `HelperClientDeadlines.applyPerFan` (52 s) and the client's copy do not
+   move. At exactly G, both terms of that `max` are 30 s, so deleting either one leaves the suite
+   green until the budget moves. The lease is not at risk: renewals are never queued behind `apply`
+   (`renewLease` is unsequenced, #229), and `fanctl`'s `LeaseKeeper` and the app's `LeaseDriver` renew
+   while an `apply` is in flight. Each poll asks the entitlement again, so a lease that ends
+   mid-engagement is undone within a poll. § 3's cycle bound is untouched (D7: no turn is held between
+   steps). The yield path is now the one that binds `lawfulHold`: the poll's timer waking late, and a
+   last step that starts up to just under 10 s in, fall to `examinationMargin`.
 2. **The test pins that held the budget under `gatedVerb`** (`yieldBudget + stepWait < 5 s`) are
    withdrawn: no verb but `apply` engages, and `apply` has had its own deadline since #410. They are
    replaced by `yieldBudget <= G`, which keeps item 1's arithmetic true.
@@ -4582,7 +4590,8 @@ No write was made in the state that would decide it: modes 0, targets at the flo
    and Gate 0 re-keyed, and the runbook's record directory from the first attempt moved where step 6's
    `mkdir` and Gate 0's G-12 do not see it.
 4. **What its outcome decides:**
-   - accepted within about 4 s: 1a's pass criteria apply, and the full repeat waits only for item 5;
+   - accepted within about 4 s: 1a's pass criteria apply, and the full repeat waits only for item 5
+     and for the budget below;
    - accepted after more than about 4 s: U3's rule applies, and engagement becomes asynchronous before
      E4 merges;
    - refused through 10 s: U2 is treated as failing on 27.3.1, and it goes back to the architect; never
@@ -4594,6 +4603,12 @@ No write was made in the state that would decide it: modes 0, targets at the flo
    deferred read-back, not a sleep in `BoundedFanRestorer`; never a mode-only check) is required before
    the full repeat, whose 1c, 1b′ and A would otherwise end in abort 4 every time. So is a watcher line for
    every raw key change (record only), since its 5 s STATUS lines missed this one.
+6. **10 s is for the 1a-only sitting.** At 3.5 s the budget itself enforced D8's rule and U3's row: a
+   yield beyond about 4 s refused, so it could not engage synchronously unseen. At 10 s a yield of 4–10 s
+   engages, and only the `waited:` field of the engaged line shows it. Before the full repeat and before
+   E4 merges, an amendment sets the budget from the diagnostic's measured yield: back to at most about
+   4 s, or asynchronous engagement (item 4). Neither the full repeat nor the merge runs on this value
+   by default.
 
 **`AeolusXPCVersion`:** nothing on the wire changes. **Status stays Proposed.**
 

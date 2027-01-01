@@ -10,8 +10,9 @@ enum UnlockLimits {
 
     /// How long an engagement waits for the firmware to yield before it undoes and refuses: 10 s,
     /// so at most 100 steps. Run 1's 3.5 s ran out with every mode write refused, 0.2 s before
-    /// both fans finished moving under `Ftst = 1` (ADR 0014's run-1 amendment, U3), so the budget
-    /// is raised for a diagnostic of 1a alone. `apply`'s client deadline is derived from the
+    /// both fans' targets left 0 under `Ftst = 1` (ADR 0014's run-1 first-attempt amendment, U3),
+    /// so the budget is raised for a diagnostic of 1a alone; that amendment's item 6 sets it again
+    /// before the full repeat or E4's merge. `apply`'s client deadline is derived from the
     /// gate's bounds, which count this, so raising it needs no client change while it stays
     /// within `WatchdogLimits.gateWaiterAlarm`, as 10 s does exactly. Past that it lengthens
     /// `FanExaminationGate.lawfulHold`, and `HelperClientDeadlineTests` requires the client's copy

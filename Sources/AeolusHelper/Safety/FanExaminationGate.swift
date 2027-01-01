@@ -73,7 +73,9 @@ final class FanExaminationGate: Sendable {
     /// grant winning that tie, starts its hold later than the bound allows for. And the actor hops
     /// inside a hold are not round trips: level 6's registration with § 5, its entitlement's latch
     /// and lease-core questions, its ramp reset and its report; and the driver's entitlement around
-    /// every step, its registration with § 3 and its after-check. Both are assumed and unmeasured;
+    /// every step, its registration with § 3 and its after-check. Since the yield budget reached
+    /// G, the yield path binds `lawfulHold`, so the driver's poll timer waking late, which can start
+    /// the last step just past the budget, falls here too. All are assumed and unmeasured;
     /// run 1 measures them (ADR 0014 D8). With no margin, that tie ran § 5's wait out as a lawful
     /// hold ended: one `.fault`, and an examination without the gate.
     static let examinationMargin: Duration = .seconds(1)

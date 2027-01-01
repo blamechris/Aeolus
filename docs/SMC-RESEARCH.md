@@ -742,7 +742,7 @@ outside Apple's. The raw records are kept outside the repository.
 | Both mode keys | **`3` → `0` at +2.6 s** after `Ftst = 1`, in the same sample. No sample of either key read `1` |
 | Both targets | 0 → `F0Tg` 1350, `F1Tg` 1458, each fan's floor, at +3.6 s: 0.19 s after the helper stopped, 0.99 s after the modes changed |
 | `F0Md = 0`, with `Ftst` still reading `1` and the mode reading `0` (the undo) | `0x82` |
-| `Ftst = 0` | `0x00`. Read `0` 1.06 s after the write |
+| `Ftst = 0` (the undo, and twice at the teardown) | `0x00` all three times. After the undo's write, read `0` 1.06 s later |
 | After the key cleared | Targets 0 about 1 s later; both modes `3` about 1 s after that |
 | `F0Md = 0` and `F1Md = 0` over raw `3`, `Ftst` reading `0` (the teardown ten minutes later) | `0x82`, seven writes |
 | All writes | 44 mode-key writes, all `0x82`; 4 `Ftst` writes, all `0x00`. Worst round trip 1.118 ms |
