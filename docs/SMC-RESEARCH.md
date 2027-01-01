@@ -84,6 +84,9 @@ rejected with SMC error `0x82`. The sequence that reportedly works:
 
 **To verify (E4):** every step, on `Mac16,5`. In particular the actual yield latency, the
 retry budget genuinely required, and whether the reported ~3 s figure holds under load.
+*Steps 1 and 2 were first tried on 2027-01-01, at rest on 27.3.1: step 1 was rejected with `0x82`
+and `Ftst = 1` was accepted, but no mode write was accepted within 3.5 s. See the run 1 section
+under Observed behaviour.*
 
 ### Sleep resets the force key
 
@@ -717,6 +720,53 @@ case.
 
 **Not observed:** any value under a held fan; any write; `READ_KEYINFO`'s answer for an absent key;
 `F<n>Tg`'s attribute byte.
+
+### The first writes: `Ftst = 1` accepted, every mode write refused for 3.4 s, and both fans moved 2.6 s in — run 1, macOS 27.3.1
+
+**Date:** 2027-01-01, 18:49:30–18:49:37 UTC, and 18:59:54 UTC. **Machine:** `Mac16,5`, Apple M4 Max,
+**macOS 27.3.1 (26C91)**, AC power, at rest. **Build:** helper `e4/bring-up` `1d71757`, Full Release,
+the first build with a write plane to run. ADR 0014's run-1 first-attempt amendment is the full record;
+this section keeps what the SMC did.
+
+**Method.** The owner ran run 1's step 1a, `fanctl set 0 50% --for 60s`, after start 0 passed with no
+write. The helper's own log gave every write and its answer. A separate read-only recorder sampled
+`F0Md`, `F1Md`, `Ftst`, `F0Tg`, `F1Tg`, `F0Ac` and `F1Ac` at about 10 Hz. A third-party fan utility had
+been switched off and the machine rebooted beforehand, and a census found no other `AppleSMC` client
+outside Apple's. The raw records are kept outside the repository.
+
+| | Observed |
+|---|---|
+| `F0Md = 1` over raw `3` | `0x82`, as reported |
+| `Ftst = 1`, 0.2 ms later | `0x00`. The recorder first read `1` 0.41 s after the write |
+| `F0Md = 1`, retried every ~107 ms | 33 writes over 3.41 s, **every one `0x82`**, including the nine made after the mode read `0` |
+| Both mode keys | **`3` → `0` at +2.6 s** after `Ftst = 1`, in the same sample. No sample of either key read `1` |
+| Both targets | 0 → `F0Tg` 1350, `F1Tg` 1458, each fan's floor, at +3.6 s: 0.19 s after the helper stopped, 0.99 s after the modes changed |
+| `F0Md = 0`, with `Ftst` still reading `1` and the mode reading `0` (the undo) | `0x82` |
+| `Ftst = 0` | `0x00`. Read `0` 1.06 s after the write |
+| After the key cleared | Targets 0 about 1 s later; both modes `3` about 1 s after that |
+| `F0Md = 0` and `F1Md = 0` over raw `3`, `Ftst` reading `0` (the teardown ten minutes later) | `0x82`, seven writes |
+| All writes | 44 mode-key writes, all `0x82`; 4 `Ftst` writes, all `0x00`. Worst round trip 1.118 ms |
+
+**Agrees with the report:** the naive write is refused with `0x82` at rest, and `Ftst = 1` is accepted.
+
+**Not established:** the rest of the reported sequence. Under `Ftst = 1` the fans did what the report
+calls the yield, about 2.6 s in against the reported ~3 s. But the change has the same shape as Apple's
+own management spinning the fans up in P1 (above): mode `0` about a second before the targets, the
+targets at each fan's floor, mode `3` about a second after they reached 0, both fans together. A mode
+write was made once the modes read `0`, and was refused. No write was made once the targets had moved.
+Whether a write then would have been accepted, whether `0x82` can be answered while the firmware is
+about to yield, and whether `F<n>Md = 1` is writable on 27.3.1 at all are open.
+
+**Disagrees with ADR 0014 as written:**
+- **U7**, "at rest it cannot be seen": fan 1 was never written and moved under `Ftst = 1` at rest.
+- **U5b**: `F<n>Md = 0` is refused over `3` with `Ftst` at `0`, and over `0` with `Ftst` at `1`. The
+  restore never took on this machine; Apple's management put the modes back once `Ftst` cleared.
+
+**`Ftst` reads lag its writes:** 0.30–0.41 s to read `1`, 0.95–1.06 s to read `0`, against write round
+trips near 1 ms. Each range runs from the last sample before the change to the first after it.
+
+**Not observed:** an accepted mode write; a raw `1` in a mode key; any target written by Aeolus; any of
+this under load, or on another build of macOS. The next sitting repeats 1a alone with a 10 s budget.
 
 ### The attribute byte — bit `0x80` is "readable", necessary but not sufficient
 
