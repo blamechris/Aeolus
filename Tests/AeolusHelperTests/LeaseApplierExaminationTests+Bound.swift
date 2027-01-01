@@ -12,14 +12,14 @@ extension LeaseApplierExaminationTests {
     /// **§ 5's bound outlasts an engagement's lawful hold at ADR 0012's design point** (ADR 0014's
     /// A6 PR-2 amendment). Fan 0 is registered with § 5 and on automatic, and level 6 engages it
     /// through a yield the firmware gives only under its force key. § 5's sweep reaches the fan as
-    /// the engagement's last poll is about to run, and queues for the gate. That poll starts 3.4 s
+    /// the engagement's last poll is about to run, and queues for the gate. That poll starts 9.9 s
     /// into the yield budget and its turn, its wait included, takes G, as a turn may at the design
-    /// point: the gate's clock moves 13.4 s. The command's turn takes G more. § 5 has then waited
-    /// 23.4 s inside a lawful hold: it says nothing, is granted when the step leaves, and examines
+    /// point: the gate's clock moves 19.9 s. The command's turn takes G more. § 5 has then waited
+    /// 29.9 s inside a lawful hold: it says nothing, is granted when the step leaves, and examines
     /// the fan under the gate against the target the step reported.
     ///
     /// **Mutation:** the A6 formula, `lawfulHold = UnlockLimits.yieldBudget +
-    /// WatchdogLimits.roundTrip * 2`, so `examinationWait` is 15.5 s. Run: red, § 5 runs out inside
+    /// WatchdogLimits.roundTrip * 2`, so `examinationWait` is 22 s. Run: red, § 5 runs out inside
     /// the command's turn and says so at `.fault`.
     @Test("§ 5's wait outlasts an engagement's lawful hold at ADR 0012's design point")
     func theBoundOutlastsALawfulHoldAtTheDesignPoint() async throws {

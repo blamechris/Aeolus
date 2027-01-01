@@ -140,7 +140,7 @@ struct EngagementEpochTests {
     func aFreshEngagementAfterAnUndoProceeds() async throws {
         let rig = try await EngagementRig(unlock: .heldUntilForced(stepsToYield: 100))
         for _ in 0..<2 {
-            await #expect(throws: EngagementRefusal.yieldDidNotArrive(fan: 0, steps: 35)) {
+            await #expect(throws: EngagementRefusal.yieldDidNotArrive(fan: 0, steps: 100)) {
                 try await rig.driver.engageManualControl(of: rig.fan(0))
             }
         }
@@ -337,18 +337,19 @@ struct EngagementEpochTests {
     @Test("A successful undo raises no fault")
     func aSuccessfulUndoRaisesNoFault() async throws {
         let rig = try await EngagementRig(unlock: .neverYields)
-        await #expect(throws: EngagementRefusal.yieldDidNotArrive(fan: 0, steps: 35)) {
+        await #expect(throws: EngagementRefusal.yieldDidNotArrive(fan: 0, steps: 100)) {
             try await rig.driver.engageManualControl(of: rig.fan(0))
         }
         #expect(rig.log.faults.isEmpty, "\(rig.log.faults)")
         #expect(rig.log.lines(containing: "the restore landed").count == 1)
     }
 
-    /// Run 1's figures, pinned where they are defined (ADR 0014 D3): a change is a decision.
+    /// Run 1's figures, pinned where they are defined (ADR 0014 D3; the budget raised by the run-1
+    /// amendment): a change is a decision.
     @Test("The poll interval and yield budget are run 1's")
     func theUnlockLimitsAreRunOnes() {
         #expect(UnlockLimits.pollInterval == .milliseconds(100))
-        #expect(UnlockLimits.yieldBudget == .milliseconds(3_500))
+        #expect(UnlockLimits.yieldBudget == .milliseconds(10_000))
     }
 
     /// Forward writes (`F<n>Md = 1`, `Ftst = 1`) after the first occurrence of `marker`.

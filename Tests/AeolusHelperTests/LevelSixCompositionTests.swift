@@ -132,7 +132,7 @@ struct LevelSixCompositionTests {
     ///
     /// The clock is moved one poll interval at a time, and only once the driver is seen asleep on
     /// it, with a bounded wait for that between moves. Moved blind, it could pass the unlock's
-    /// 3.5 s yield budget before the driver reached its next step, and correct wiring would be
+    /// 10 s yield budget before the driver reached its next step, and correct wiring would be
     /// refused `yieldDidNotArrive`.
     ///
     /// **Mutation (G5):** in `HelperComposition.init`, compose level 6's driver with `clock:

@@ -314,8 +314,10 @@ struct FanExaminationGateTests {
     /// `examinationWait` is `stepWait`, `lawfulHold` and `examinationMargin`: the longest wait a
     /// step queued ahead of § 5 has for its grant, the longest hold it may then make at ADR 0012's
     /// design point, and a margin for what no SMC deadline bounds. `lawfulHold` is three turns, or
-    /// the yield budget and two, each turn taken at G. `stepWait` plus the yield budget stays under
-    /// the client's 5 s gated-verb deadline. Literals beside the constants, for
+    /// the yield budget and two, each turn taken at G. The yield budget stays within G, so the
+    /// three turns set `lawfulHold` and the client's `applyPerFan` copy stands. (It once had to fit
+    /// `gatedVerb`'s 5 s with `stepWait`; `apply` has had its own deadline since ADR 0014's #410
+    /// amendment, and no other verb engages.) Literals beside the constants, for
     /// `ReclamationLimitsTests`' reason: a bound derived from the constant it checks moves with
     /// it, and a change to D or G turns a literal red and forces this to be read again.
     ///
@@ -336,9 +338,6 @@ struct FanExaminationGateTests {
         #expect(FanExaminationGate.examinationWait == .seconds(32))
         #expect(FanExaminationGate.examinationMargin == .seconds(1))
         #expect(FanExaminationGate.stepWait == .seconds(1))
-        #expect(UnlockLimits.yieldBudget + FanExaminationGate.stepWait < .seconds(5))
-        #expect(
-            UnlockLimits.yieldBudget + FanExaminationGate.stepWait
-                < HelperClientDeadlines.gatedVerb)
+        #expect(UnlockLimits.yieldBudget <= turn)
     }
 }
