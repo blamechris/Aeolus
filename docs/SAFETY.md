@@ -1379,8 +1379,7 @@ an examination or after it, never inside. § 5 waits at most `examinationWait`, 
   at ADR 0012's G;
 - and `examinationMargin`, 1 s, for a late timer wake and the actor hops inside a hold. With the
   yield budget at G (ADR 0014's run-1 first-attempt amendment), the yield path binds, and a late
-  wake of the engagement's poll timer falls here too. Neither is measured: run 1 measures both (ADR
-  0014 D8).
+  wake of the engagement's poll timer falls here too. None of these is measured yet.
 
 ADR 0012 itself ends the helper for neither a long turn nor a long wait: D bounds one round trip,
 and G only logs (ADR 0014's A6 PR-2 amendment). A wait past the bound means the contract was

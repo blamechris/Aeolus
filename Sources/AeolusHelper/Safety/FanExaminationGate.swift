@@ -75,8 +75,8 @@ final class FanExaminationGate: Sendable {
     /// and lease-core questions, its ramp reset and its report; and the driver's entitlement around
     /// every step, its registration with § 3 and its after-check. Since the yield budget reached
     /// G, the yield path binds `lawfulHold`, so the driver's poll timer waking late, which can start
-    /// the last step just past the budget, falls here too. All are assumed and unmeasured;
-    /// run 1 measures them (ADR 0014 D8). With no margin, that tie ran § 5's wait out as a lawful
+    /// the last step just past the budget, falls here too. All are assumed and unmeasured,
+    /// and no helper log line yet measures them. With no margin, that tie ran § 5's wait out as a lawful
     /// hold ended: one `.fault`, and an examination without the gate.
     static let examinationMargin: Duration = .seconds(1)
 

@@ -4577,10 +4577,12 @@ No write was made in the state that would decide it: modes 0, targets at the flo
    move. At exactly G, both terms of that `max` are 30 s, so deleting either one leaves the suite
    green until the budget moves. The lease is not at risk: renewals are never queued behind `apply`
    (`renewLease` is unsequenced, #229), and `fanctl`'s `LeaseKeeper` and the app's `LeaseDriver` renew
-   while an `apply` is in flight. Each poll asks the entitlement again, so a lease that ends
-   mid-engagement is undone within a poll. § 3's cycle bound is untouched (D7: no turn is held between
-   steps). The yield path is now the one that binds `lawfulHold`: the poll's timer waking late, and a
-   last step that starts up to just under 10 s in, fall to `examinationMargin`.
+   while an `apply` is in flight. Each poll asks the entitlement again before its step, so a lease that
+   ends mid-engagement is seen at the next poll, once any step in flight has finished, and the undo
+   starts then, within the usual scheduling and restore bounds. § 3's cycle bound is untouched (D7: no
+   turn is held between steps). The yield path is now the one that binds `lawfulHold`: a last step that
+   starts just before 10 s, and the undo or command after it, are within `yieldBudget + 2G`; the poll
+   timer's lateness past that, with the actor hops, falls to `examinationMargin`.
 2. **The test pins that held the budget under `gatedVerb`** (`yieldBudget + stepWait < 5 s`) are
    withdrawn: no verb but `apply` engages, and `apply` has had its own deadline since #410. They are
    replaced by `yieldBudget <= G`, which keeps item 1's arithmetic true.
@@ -4591,7 +4593,7 @@ No write was made in the state that would decide it: modes 0, targets at the flo
    `mkdir` and Gate 0's G-12 do not see it.
 4. **What its outcome decides:**
    - accepted within about 4 s: 1a's pass criteria apply, and the full repeat waits only for item 5
-     and for the budget below;
+     and for item 6;
    - accepted after more than about 4 s: U3's rule applies, and engagement becomes asynchronous before
      E4 merges;
    - refused through 10 s: U2 is treated as failing on 27.3.1, and it goes back to the architect; never
@@ -4603,9 +4605,11 @@ No write was made in the state that would decide it: modes 0, targets at the flo
    deferred read-back, not a sleep in `BoundedFanRestorer`; never a mode-only check) is required before
    the full repeat, whose 1c, 1b′ and A would otherwise end in abort 4 every time. So is a watcher line for
    every raw key change (record only), since its 5 s STATUS lines missed this one.
-6. **10 s is for the 1a-only sitting.** At 3.5 s the budget itself enforced D8's rule and U3's row: a
-   yield beyond about 4 s refused, so it could not engage synchronously unseen. At 10 s a yield of 4–10 s
-   engages, and only the `waited:` field of the engaged line shows it. Before the full repeat and before
+6. **10 s is for the 1a-only sitting.** At 3.5 s, under normal timing, the budget left no poll after
+   about 3.5 s, so a yield beyond about 4 s would have been refused. That was not a hard cutoff: the
+   deadline is checked before each poll's sleep and not after it, and an `.engaged` step is not refused
+   for arriving late. At 10 s a yield of 4–10 s engages, and only the helper's engaged line shows it:
+   "Fan N came off automatic control after K attempt(s), <duration> after its first". Before the full repeat and before
    E4 merges, an amendment sets the budget from the diagnostic's measured yield: back to at most about
    4 s, or asynchronous engagement (item 4). Neither the full repeat nor the merge runs on this value
    by default.
